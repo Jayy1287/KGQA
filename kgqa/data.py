@@ -28,7 +28,8 @@ def load_test(path: str | Path) -> List[Question]:
     questions = []
     with open(path, encoding="utf-8") as f:
         for line in f:
-            question, answers = line.rstrip("\n").split("\t")[:2]
+            # some questions have no annotated answer; they can never be counted as correct
+            question, answers = (line.rstrip("\n").split("\t") + [""])[:2]
             text, topic = re.match(r"(.*)\[(.*?)\]", question).groups()
             questions.append(Question(text.strip(), topic.strip(), set(answers.split("|")) - {""}))
     return questions
