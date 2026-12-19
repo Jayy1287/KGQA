@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kgqa"
+version = "0.1.0"
+description = "Hybrid question answering over incomplete knowledge graphs: path prediction, ComplEx beam search and Text2SPARQL"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["torch>=2.0", "numpy", "pandas"]
+
+[project.optional-dependencies]
+models = ["transformers>=4.40,<5"]
+prepare = ["networkx>=2.6,<3"]
+figures = ["matplotlib"]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["kgqa"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
