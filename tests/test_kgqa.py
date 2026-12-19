@@ -1,0 +1,128 @@
+import math
+
+import pytest
+import torch
+
+from kgqa.cross_attention import RelationSelector
+from kgqa.executor import BeamExecutor
+from kgqa.kg import KnowledgeGraph
+from kgqa.losses import contrastive_loss, triplet_loss
+from kgqa.metrics import bootstrap_ci, hits, mcnemar
+from kgqa.scoring import PathEvidence, final_score, noisy_or, rank_answers
+from kgqa.sparql import relation_path
+
+ENTITIES = ["inception", "nolan", "london", "uk", "tenet"]
+RELATIONS = ["directed_by", "born_in", "located_in", "directed"]
+
+
+def one_hot_kg(triples, believed):
+    """Graph whose ComplEx scores are high exactly for the ``believed`` triples."""
+    n, m = len(ENTITIES), len(RELATIONS)
+    # one real dimension per (head, relation) pair: head*relation selects it
+    dim = n * m
+    E, R = torch.zeros(n, 2 * (dim + dim)), torch.zeros(m, 2 * (dim + dim))
+    for h in range(n):
+        for r in range(m):
+            E[h, h * m + r] = 1.0
+            R[r, h * m + r] = 1.0
+    # tails are matched through the imaginary half: Im(h * r) . Im(t)
+    half = 2 * dim
+    for h in range(n):
+        for r in range(m):
+            R[r, half + h * m + r] = 1.0
+    for h, r, t, strength in believed:
+        E[t, half + h * m + r] = strength
+    # a tail's imaginary part must not change what it predicts as a head
+    R[:, dim:half] = 0
+    return KnowledgeGraph(ENTITIES, RELATIONS, triples, E, R, device="cpu")
+
+
+def test_path_follows_observed_edges():
+    kg = one_hot_kg([(0, 0, 1), (1, 1, 2)], [])
+    ranked = BeamExecutor(kg, beam=3).run([(0, ["directed_by", "born_in"])])[0]
+    assert ENTITIES[ranked[0].entity] == "london"
+    assert ranked[0].score == 1.0
+
+
+def test_missing_edge_is_bridged_by_link_prediction():
+    kg = one_hot_kg([(0, 0, 1)], [(1, 1, 2, 12.0)])  # nolan-born_in-london is not in the graph
+    ranked = BeamExecutor(kg, beam=3).run([(0, ["directed_by", "born_in"])])[0]
+    assert ENTITIES[ranked[0].entity] == "london"
+    assert 0.9 < ranked[0].score < 1.0
+
+
+def test_link_policy_orders_tied_edges_by_embedding_score():
+    kg = one_hot_kg([(1, 3, 0), (1, 3, 4)], [(1, 3, 4, 3.0)])  # nolan directed both films
+    assert BeamExecutor(kg, ties="link").run([(1, ["directed"])])[0][0].entity == 4
+    assert BeamExecutor(kg, ties="index").run([(1, ["directed"])])[0][0].entity == 0
+    firsts = {BeamExecutor(kg, ties="random", seed=s).run([(1, ["directed"])])[0][0].entity
+              for s in range(20)}
+    assert firsts == {0, 4}
+
+
+def test_topic_entity_is_never_an_answer():
+    kg = one_hot_kg([(0, 0, 1), (1, 3, 0)], [])
+    ranked = BeamExecutor(kg).run([(0, ["directed_by", "directed"])])[0]
+    assert 0 not in [c.entity for c in ranked]
+
+
+def test_unknown_relation_and_empty_path_give_none():
+    kg = one_hot_kg([(0, 0, 1)], [])
+    assert BeamExecutor(kg).run([(0, ["nope"]), (0, [])]) == [None, None]
+
+
+def test_scoring_matches_the_formulas():
+    e = PathEvidence(entity=1, path_score=0.5, entity_score=0.8, similarity=0.6)
+    assert final_score(e, 1.0) == pytest.approx(0.4)
+    assert final_score(e, 0.7) == pytest.approx(0.7 * 0.4 + 0.3 * 0.6)
+    assert noisy_or([0.5, 0.5]) == pytest.approx(0.75)
+
+
+def test_noisy_or_rewards_agreement_between_paths():
+    evidence = [PathEvidence(1, 0.5, 1.0), PathEvidence(2, 0.4, 1.0), PathEvidence(2, 0.4, 1.0)]
+    assert rank_answers(evidence, aggregate="max")[0] == 1
+    assert rank_answers(evidence, aggregate="noisy_or")[0] == 2
+
+
+def test_losses():
+    a, b = torch.tensor([[0.0, 0.0]]), torch.tensor([[3.0, 4.0]])
+    assert contrastive_loss(a, b, torch.tensor([1])).item() == pytest.approx(12.5, abs=1e-3)
+    assert contrastive_loss(a, b, torch.tensor([0])).item() == 0.0
+    assert triplet_loss(a, b, a, margin=1.0).item() == 0.0
+    assert triplet_loss(b, a, a, margin=1.0).item() == pytest.approx(6.0, abs=1e-3)
+
+
+def test_selector_ignores_padding():
+    logits = RelationSelector(8, 4, hidden=16).eval()(
+        torch.randn(2, 8), torch.randn(2, 5, 4), torch.tensor([[1, 1, 0, 0, 0], [1, 1, 1, 1, 1]]).bool())
+    assert logits.shape == (2, 5)
+    assert torch.isinf(logits[0, 2:]).all() and torch.isfinite(logits[1]).all()
+
+
+def test_sparql_one_hop():
+    q = """PREFIX ns: <http://rdf.freebase.com/ns/> SELECT DISTINCT ?x WHERE {
+    FILTER (?x != ns:m.03_r3) FILTER (!isLiteral(?x) || lang(?x) = '' || langMatches(lang(?x), 'en'))
+    ns:m.03_r3 ns:location.country.languages_spoken ?x . }"""
+    assert relation_path(q) == ["location.country.languages_spoken"]
+
+
+def test_sparql_two_hops_with_constraint_comment_and_shorthand():
+    q = """SELECT DISTINCT ?x WHERE {
+    ns:m.1 ns:film.actor.film ?y . # an actor
+    ?y ns:film.performance.character ?x ; ns:film.performance.film ns:m.2 . }"""
+    assert relation_path(q) == ["film.actor.film", "film.performance.character"]
+
+
+def test_sparql_without_a_path():
+    assert relation_path("SELECT ?x WHERE { ns:m.1 ns:a.b ?y . }") == []
+    assert relation_path("not sparql") == []
+
+
+def test_metrics():
+    assert hits([["a", "b"], ["c"]], [{"b"}, {"d"}], 1) == [False, False]
+    assert hits([["a", "b"], ["c"]], [{"b"}, {"d"}], 2) == [True, False]
+    low, high = bootstrap_ci([True] * 50 + [False] * 50)
+    assert 0.35 < low < 0.5 < high < 0.65
+    only_a, only_b, p = mcnemar([True] * 10, [False] * 10)
+    assert (only_a, only_b) == (10, 0) and p == pytest.approx(2 * 0.5 ** 10)
+    assert math.isclose(mcnemar([True], [True])[2], 1.0)
