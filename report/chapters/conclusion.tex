@@ -1,0 +1,46 @@
+\chapter{Conclusion and Future Work}
+
+\section{Conclusion}
+This project developed a hybrid KGQA system that integrates information retrieval and
+semantic parsing. Both branches produce relation paths, which a single beam search executor
+runs over the edges and embeddings of the knowledge graph. This shared representation makes
+the two approaches straightforward to combine, and every answer can be traced to the path
+that produced it.
+
+On WebQSP, the hybrid raises \hits{1} from 68.3\% to 70.2\% over our BART path generator, a
+significant improvement. Converting SPARQL into relation paths is central to this result: it
+keeps the part of the query the model gets right and discards the entity identifier it
+often gets wrong.
+
+Other changes had little effect. Semantic similarity from pre-trained BERT and noisy-or
+aggregation did not significantly change accuracy, and cross-attention was less accurate than
+sequence generation at choosing relations. The analysis of tied answers explains why small
+differences need care: the order of ties alone shifts \hits{1} by about a point.
+
+\section{Limitations}
+\begin{itemize}
+  \item The topic entity is given. A deployed system would also need entity linking, and its
+  errors would lower the accuracy reported here.
+  \item The evaluation covers one dataset and one graph.
+  \item Constraints in the generated SPARQL, such as dates or types, are not used.
+  \item The path generator was trained with a single random seed.
+  \item The hybrid weight is chosen by cross-validation on the test questions, as no
+  development predictions were available for the SPARQL branch.
+\end{itemize}
+
+\section{Future work}
+\begin{itemize}
+  \item \textbf{Incomplete graphs.} Evaluate on the version of the graph with half of its
+  edges removed, where link prediction should matter most.
+  \item \textbf{Constraints.} Use the filters of the generated query to separate tied
+  answers, which are currently ordered without reference to the question.
+  \item \textbf{Joint training.} Measure the effect of the contrastive and triplet losses of
+  Section~\ref{sec:losses} against late fusion.
+  \item \textbf{Learned similarity.} Fine-tune the encoder to score a question against a
+  path, in place of fixed BERT embeddings.
+  \item \textbf{Data augmentation.} Generate synthetic questions for relations that are rare
+  in the training set.
+  \item \textbf{Relation filtering and score normalization.} Remove unlikely 1-hop and 2-hop
+  relations before generation, and normalize scores after each hop.
+  \item \textbf{Multi-hop datasets.} Extend the evaluation to MetaQA.
+\end{itemize}

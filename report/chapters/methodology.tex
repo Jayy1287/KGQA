@@ -1,0 +1,158 @@
+\chapter{Methodology}
+\label{ch:method}
+
+\section{Overview}
+The system has two branches (Figure~\ref{fig:pipeline}). The retrieval branch predicts
+relation paths for a question and executes them with beam search. The semantic parsing
+branch generates a SPARQL query and converts it into a relation path. Both branches
+therefore produce the same kind of object, a scored relation path, and share one
+executor. Their evidence is then combined to rank the answers.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=3.9cm,minimum height=0.95cm,font=\small},
+  io/.style={align=center,font=\small\itshape},
+  >={Stealth[length=2mm]},node distance=0.6cm]
+\node[io] (q) {Question and topic entity};
+\node[box,below left=0.7cm and 0.5cm of q] (bart) {Path generator\\(BART)};
+\node[box,below right=0.7cm and 0.5cm of q] (m2m) {Text2SPARQL model\\(M2M100)};
+\node[box,below=of bart] (paths) {Top relation paths\\with scores};
+\node[box,below=of m2m] (conv) {SPARQL to\\relation path};
+\node[box,below=4.35cm of q,minimum width=11cm] (beam) {Beam search executor\\(Freebase edges + ComplEx link prediction)};
+\node[box,below=of beam,minimum width=11cm] (score) {Scoring and noisy-or aggregation\\(path score, entity score, BERT similarity, branch weight)};
+\node[io,below=of score] (ans) {Ranked answers};
+\draw[->] (q) -| (bart); \draw[->] (q) -| (m2m);
+\draw[->] (bart) -- (paths); \draw[->] (m2m) -- (conv);
+\draw[->] (paths) -- (paths|-beam.north); \draw[->] (conv) -- (conv|-beam.north);
+\draw[->] (beam) -- (score); \draw[->] (score) -- (ans);
+\end{tikzpicture}
+\caption{The hybrid pipeline. Both branches yield relation paths for a shared executor.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Dataset}
+Experiments use WebQuestions Semantic Parses (WebQSP)~\cite{yih2016}, an established
+benchmark of natural language questions grounded in Freebase~\cite{bollacker2008}. Each
+question is annotated with a SPARQL query and its answers. The questions are mostly
+factoid, and their core relation paths have one or two hops.
+
+We use the split and graph released with BeamQA~\cite{atif2023}: 2,850 training and
+1,639 test questions, and a Freebase subgraph with 1.88 million entities, 556 relations
+and 5.76 million triples. Eleven test questions have no annotated answer in this
+release. They are kept in the denominator, which caps \hits{k} at 99.3\%.
+
+We hold out a tenth of the training questions as a development set.
+
+\section{Path generation}
+Path generation is a sequence-to-sequence task. The input is the question, and the output
+is a sequence of Freebase relations, for example
+\begin{center}
+\emph{what character did natalie portman play in star wars}\\
+$\rightarrow$ \rel{film.actor.film film.performance.character}
+\end{center}
+We fine-tune BART-base~\cite{lewis2020} on the annotated training paths. At inference,
+beam search produces ten sequences. Sequences containing unknown relations are
+discarded, and the best three are kept. A softmax over their sequence log-probabilities
+gives the path scores. We also evaluate the path predictions released by the BeamQA
+authors, which separates the effect of the scoring from that of the path generator.
+
+\section{Beam search executor}
+The executor follows a path $(r_1,\dots,r_n)$ from the topic entity, keeping the best
+$k=20$ entities after each hop. A step from entity $h$ along relation $r$ scores each
+entity $t$ as
+\[
+  s(h,r,t)=
+  \begin{cases}
+    1 & \text{if } (h,r,t)\in\mathcal{G},\\
+    \mathrm{softmax}_{t'}\,\phi(h,r,t') \text{ at } t & \text{otherwise},
+  \end{cases}
+\]
+where $\phi$ is the ComplEx score~\cite{trouillon2016}
+\[
+  \phi(h,r,t)=\mathrm{Re}\big(\langle \mathbf{e}_h,\mathbf{w}_r,\bar{\mathbf{e}}_t\rangle\big).
+\]
+The entity score is the product of $s$ over the hops. Link prediction lets a path
+continue across an edge that is missing from the graph. The embeddings are those released
+with BeamQA, trained with LibKGE~\cite{broscheit2020}.
+
+\subsection{Ordering tied answers}
+\label{sec:ties}
+Every observed edge scores exactly 1, so when a relation has several objects they are all
+tied. The order among them decides \hits{1}, but the score says nothing about it. We rank
+tied entities by their ComplEx probability, which makes the evaluation deterministic.
+Section~\ref{sec:tieresults} measures how sensitive the results are to this choice.
+
+\section{Answer scoring}
+\label{sec:scoring}
+Each executed path contributes its best entity. The structural score is blended with the
+semantic similarity between the question and the path:
+\begin{equation}
+  \text{score} = \alpha\,(\text{path score}\times\text{entity score})
+  + (1-\alpha)\,\text{similarity}.
+  \label{eq:alpha}
+\end{equation}
+The similarity is the cosine between mean-pooled BERT embeddings~\cite{devlin2019} of the
+question and of the verbalized path. The hyperparameter $\alpha$ balances structural
+against semantic evidence.
+
+Several paths may reach the same entity. Instead of keeping only the best of them, the
+scores $s_1,\dots,s_n$ that support an entity are combined with a noisy-or:
+\begin{equation}
+  \text{final score} = 1-\prod_{i=1}^{n}(1-s_i).
+  \label{eq:noisyor}
+\end{equation}
+An entity reached by several strong paths then ranks above one that depends on a single
+path.
+
+\section{Semantic parsing branch}
+M2M100 with 418 million parameters~\cite{fan2021} is fine-tuned to translate questions
+into SPARQL, following Brei et al.~\cite{brei2024}. The question does not contain Freebase
+identifiers, so the model often writes the right relations with the wrong entity. Executing
+such a query directly would fail.
+
+We instead extract the shortest relation path from the query's entity to the answer
+variable and discard the entity. For example,
+\begin{center}
+\rel{ns:m.015k8 ns:people.ethnicity.geographic\_distribution ?x}
+\end{center}
+yields the path \rel{people.ethnicity.geographic\_distribution}, which the executor runs
+from the known topic entity. Query constraints beyond the path are not used.
+
+\section{Hybrid model}
+The evidence of the two branches is merged. Path scores from the retrieval branch are
+multiplied by $1-\lambda$ and those from the semantic parsing branch by $\lambda$, and
+the noisy-or of Equation~\ref{eq:noisyor} is applied to the union. An answer supported by
+both branches is therefore reinforced. The weight $\lambda$ is chosen by five-fold
+cross-validation: each fold is scored with the weight that was best on the other four.
+
+\section{Cross-attention relation selection}
+\label{sec:crossattn}
+We also study a cross-attention network that selects the first relation of the path from
+the 1-hop relations of the topic entity. The question embedding is the query, and the
+embeddings of the candidate relations are the keys and values. The softmax over candidates
+is trained with cross-entropy against the gold relation. We compare two relation
+representations: ComplEx embeddings, and BERT embeddings of the relation name.
+
+\section{Losses for joint training}
+\label{sec:losses}
+The two branches can also be aligned during training. We formulate two losses for this.
+Let $f_1(x)$ and $f_2(x)$ be the outputs of the two branches for input $x$, represented in
+a shared space such as a distribution over entities.
+
+\paragraph{Contrastive loss.} With $D=\lVert f_1(x)-f_2(x)\rVert_2$, label $y=1$ when the
+outputs should agree and $y=0$ otherwise, and margin $m>0$:
+\[
+  \mathcal{L}_{\text{con}}=\tfrac12\Big(y\,D^2+(1-y)\,\max(0,\,m-D)^2\Big).
+\]
+
+\paragraph{Triplet loss.} With ground truth representation $g(x)$, let
+$D_1=\lVert f_1(x)-g(x)\rVert_2$ and $D_2=\lVert f_2(x)-g(x)\rVert_2$. Then
+\[
+  \mathcal{L}_{\text{tri}}=\max(0,\;D_1-D_2+m)
+\]
+encourages $f_1$ to lie closer to the ground truth than $f_2$.
+
+Contrastive loss measures agreement between the branches, not which of them is correct, so
+it must be combined with a supervised loss. The results in this report use the late fusion
+described above. A quantitative study of joint training is left to future work.

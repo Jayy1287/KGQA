@@ -1,0 +1,77 @@
+\chapter{Literature Survey}
+
+\section{Small language models for Text2SPARQL}
+Brei et al.~\cite{brei2024} study whether language models with fewer than one billion
+parameters can translate natural language questions into SPARQL. Large models such as
+GPT-4 perform well, but their computational cost limits local deployment.
+
+The study compares several model families, including T5 and Flan-T5, BART, M2M100 and
+NLLB-200, on three datasets: the CoyPu dataset, an organizational knowledge graph and
+QALD10. It highlights entity linking and context mapping as the main difficulties,
+since a SPARQL query must be exact in both syntax and semantics. The work shows that
+small, task-specific models can run on standard hardware, and it is the starting point
+for the semantic parsing branch of this project.
+
+\section{Evidence pattern retrieval}
+Information retrieval methods answer a question in two steps: subgraph extraction,
+then reasoning over the subgraph. Answer quality depends directly on the subgraph.
+Ding et al.~\cite{ding2024} propose Evidence Pattern Retrieval (EPR), which models
+structural dependencies during extraction.
+
+A fine-tuned bi-encoder retrieves candidate atomic patterns. An atomic pattern is
+either an entity and a relation attached to it, or two relations that share an entity.
+The atomic patterns are combined into candidate evidence patterns, and a BERT
+cross-encoder scores each pattern $P$ against the question $q$:
+\[
+  \mathrm{Sim}(P,q) = \mathrm{Linear}\big(\mathrm{BERT}_{\mathrm{CLS}}([P;q])\big).
+\]
+The best pattern selects the subgraph used for answer reasoning.
+
+\section{Ambiguous queries}
+Traditional KGQA systems often assume that questions are well formed and unambiguous.
+Liu et al.~\cite{liu2023} address questions that are not. Their method generates the
+top-$k$ candidate queries for an ambiguous question, uses neighborhood embeddings to
+prune irrelevant results, and refines the interpretation through pseudo-relevance
+feedback. It shows the value of keeping several interpretations of a question and
+re-ranking them, rather than committing to one.
+
+\section{BeamQA}
+BeamQA~\cite{atif2023} addresses multi-hop KGQA over incomplete graphs. Earlier
+methods rely either on graph traversal, which fails when an edge is missing, or on
+embeddings, such as EmbedKGQA~\cite{saxena2020}, which need large training sets to align questions
+with the graph.
+
+BeamQA works in two steps. A BART model first generates likely relation paths for the
+question. A beam search then executes each path, scoring entities with graph edges
+where they exist and with link prediction where they do not. The authors evaluate on
+MetaQA and WebQuestionsSP and report gains over earlier methods, particularly on
+sparse graphs. BeamQA is the basis of the information retrieval branch of this project.
+
+\section{Knowledge-augmented prompting}
+Baek et al.~\cite{baek2023} propose KAPING, which retrieves relevant triples from a KG
+and adds them to the prompt of an LLM. This conditions the answer on facts from the
+graph without any fine-tuning. Its accuracy depends on the precision of retrieval, and
+multi-hop questions remain difficult because the retrieved triples lie close to the
+question entity.
+
+\section{Summary}
+Table~\ref{tab:survey} compares the five approaches. The survey suggests two design
+choices: use small models to interpret the question, and combine several candidate
+interpretations with a retrieval step that tolerates missing edges.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+Work & Family & Main idea & Limitation for this project\\
+\midrule
+Brei et al.~\cite{brei2024} & Semantic parsing & Small models generate SPARQL & Needs exact entities and a complete graph\\
+EPR~\cite{ding2024} & Retrieval & Rank evidence patterns, then reason & Depends on observed structure\\
+Liu et al.~\cite{liu2023} & Ambiguity handling & Re-rank top-$k$ interpretations & Requires a feedback loop\\
+BeamQA~\cite{atif2023} & Retrieval and embeddings & Predict paths, execute with beam search & Uses a single source of paths\\
+KAPING~\cite{baek2023} & LLM prompting & Add retrieved triples to the prompt & Weak on multi-hop retrieval\\
+\bottomrule
+\end{tabular}
+\caption{Comparison of the surveyed approaches.}
+\label{tab:survey}
+\end{table}

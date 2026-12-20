@@ -1,0 +1,57 @@
+\chapter{Introduction}
+
+A Knowledge Graph (KG) represents information as entities connected by
+relationships. Facts are stored in a machine-readable form, so a system can follow
+the links between entities and retrieve precise answers.
+
+A KG is typically stored as a set of triples. Each triple states one fact and has
+three parts:
+\begin{itemize}
+  \item \textbf{Subject:} the entity being described.
+  \item \textbf{Predicate:} the relationship that connects the subject to the object.
+  \item \textbf{Object:} the entity or value related to the subject.
+\end{itemize}
+This is the format of the Resource Description Framework (RDF). In a KG about
+movies, the triple (\emph{Inception}, \emph{directed by}, \emph{Christopher Nolan})
+states that Inception was directed by Christopher Nolan.
+
+\section{Why knowledge graphs for question answering}
+
+KGs and Large Language Models (LLMs) suit different kinds of question. A KG stores
+curated facts, so its answers can be traced along an explicit path from the
+question to the answer. This matters in domains such as healthcare, law and
+finance. Multi-hop questions can be answered by following several relationships in
+turn, and the graph can be updated without retraining a model. LLMs are better
+suited to open-ended questions that need explanation or synthesis, and they handle
+linguistic ambiguity well, but their answers may vary with phrasing and are harder
+to verify. This report focuses on question answering over knowledge graphs, and
+uses small language models to interpret the question.
+
+\section{Two approaches to KGQA}
+
+Methods for Knowledge Graph Question Answering (KGQA) fall into two main families.
+
+\paragraph{Semantic parsing.} The question is translated into a structured query,
+for example in SPARQL, which is then executed on the graph. The query is
+interpretable and precise, but one wrong entity or relation, or one missing edge
+in the graph, can leave it with no answer.
+
+\paragraph{Information retrieval.} The system retrieves the part of the graph
+relevant to the question, such as a subgraph or a set of relation paths, and ranks
+the entities it finds there. Learned embeddings of entities and relations can score
+facts that are missing from the graph, so these methods tolerate incomplete graphs.
+The ranking is harder to interpret than a query.
+
+The two families fail in different ways, which motivates combining them.
+
+\section{Contributions}
+\begin{itemize}
+  \item A path-based KGQA pipeline on WebQSP that combines a fine-tuned BART path
+  generator with beam search over Freebase edges and ComplEx embeddings.
+  \item A scoring function that blends structural and semantic evidence, with
+  noisy-or aggregation over paths that reach the same answer.
+  \item A hybrid that converts generated SPARQL into relation paths and fuses them
+  with the predicted paths.
+  \item An analysis of how the order of tied answers affects \hits{1}, with a
+  deterministic tie-breaking rule.
+\end{itemize}

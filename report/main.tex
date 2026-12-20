@@ -1,0 +1,39 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=3pt,topsep=4pt}
+\linespread{1.12}
+\emergencystretch=1em
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\nouppercase{\itshape\leftmark}}
+\fancyhead[R]{\thepage}
+\hypersetup{pdftitle={Knowledge Graph for Question Answering},
+  pdfauthor={Sanjay Rajakumar, Gautham Sunil, Arjun Krishna M S}}
+\newcommand{\rel}[1]{\texttt{\small #1}}
+\newcommand{\hits}[1]{Hits@#1}
+
+\begin{document}
+\renewcommand{\bibname}{References}
+\input{chapters/front}
+\input{chapters/introduction}
+\input{chapters/literature}
+\input{chapters/problem}
+\input{chapters/methodology}
+\input{chapters/results}
+\input{chapters/conclusion}
+\input{chapters/references}
+\end{document}

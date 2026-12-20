@@ -1,0 +1,16 @@
+\chapter{Problem Definition}
+
+Develop a hybrid model for Knowledge Graph Question Answering that integrates
+information retrieval and semantic parsing, to improve accuracy and interpretability
+in answering natural language questions.
+
+\section{Formal statement}
+Let $\mathcal{G}=\{(h,r,t)\}\subseteq \mathcal{E}\times\mathcal{R}\times\mathcal{E}$ be a
+knowledge graph with entities $\mathcal{E}$ and relations $\mathcal{R}$. The graph may be
+incomplete. Given a question $q$ and its topic entity $e_q\in\mathcal{E}$, the task is to
+rank the entities in $\mathcal{E}$ so that those in the gold answer set
+$\mathcal{A}_q$ come first. Performance is measured by \hits{k}, the fraction of
+questions for which at least one of the first $k$ answers is in $\mathcal{A}_q$.
+
+The topic entity is assumed to be known, as in BeamQA~\cite{atif2023}. Entity linking is
+outside the scope of this work.

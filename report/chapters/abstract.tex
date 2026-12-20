@@ -1,0 +1,15 @@
+Knowledge Graph Question Answering (KGQA) extracts factual answers to natural language
+questions from structured data. Semantic parsing methods translate a question into a
+query, which is precise but fails when an entity is wrong or an edge is missing.
+Retrieval methods tolerate incomplete graphs but depend on a single source of candidate
+paths. This report develops a hybrid of the two. A fine-tuned BART model predicts relation
+paths, a fine-tuned M2M100 model generates SPARQL that is converted into relation paths,
+and one beam search executor runs both over Freebase edges and ComplEx embeddings. The
+evidence is combined with a noisy-or.
+
+On the 1,639 test questions of WebQSP, the hybrid reaches 70.2\% \hits{1}, compared with
+68.3\% for BART paths alone ($p=0.002$) and 61.2\% for SPARQL paths alone. With the path
+predictions released by the BeamQA authors, it reaches 73.3\%. Blending in BERT similarity
+and aggregating paths with a noisy-or have little effect. We also show that the order of
+tied answers shifts \hits{1} by about one point, more than these scoring changes do, and
+that the gain from the hybrid holds across random tie orders.
