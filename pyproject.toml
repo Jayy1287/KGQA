@@ -7,6 +7,7 @@ name = "kgqa"
 version = "0.1.0"
 description = "Hybrid question answering over incomplete knowledge graphs: path prediction, ComplEx beam search and Text2SPARQL"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = ["torch>=2.0", "numpy", "pandas"]
 

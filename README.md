@@ -8,7 +8,11 @@ beam search over graph edges and ComplEx embeddings. Every answer can be traced 
 that produced it.
 
 B.Tech final year project, Department of Computer Science and Engineering, NIT Calicut.
-**[Read the report (PDF)](report/KGQA_Report.pdf)**
+
+- **[Project report, April 2025 (PDF)](report/KGQA_Project_Report_2025.pdf)**: the report submitted for the
+  degree, with typographical corrections.
+- **[Revised edition, December 2026 (PDF)](report/KGQA_Report.pdf)**: extended evaluation. The results and
+  section numbers below refer to this edition.
 
 ## Results
 
@@ -100,3 +104,14 @@ See the [roadmap](docs/ROADMAP.md).
 
 Sanjay Rajakumar, Gautham Sunil and Arjun Krishna M S, guided by Dr. Chandramani Chaudhary.
 To cite this work, use [CITATION.cff](CITATION.cff).
+
+## Licence
+
+Copyright (c) 2025-2026 Sanjay Rajakumar, Gautham Sunil, Arjun Krishna M S and Chandramani Chaudhary.
+
+- **Code:** [MIT](LICENSE).
+- **Reports and figures** (`report/`, `docs/figures/`): [CC BY 4.0](report/LICENSE). Reuse them freely with credit
+  to everyone named above.
+
+Not covered: the NIT Calicut logo, and third-party data, which keeps its own terms (Freebase, the WebQSP
+questions quoted in `results/paths/`, and the BeamQA release).
