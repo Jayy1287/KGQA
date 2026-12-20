@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use this work, please cite it as below.
+title: Knowledge Graph for Question Answering
+type: software
+authors:
+  - family-names: Rajakumar
+    given-names: Sanjay
+  - family-names: Sunil
+    given-names: Gautham
+  - name: Arjun Krishna M S
+repository-code: https://github.com/Jayy1287/KGQA
+date-released: 2026-12-20

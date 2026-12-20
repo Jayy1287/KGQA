@@ -58,10 +58,6 @@ def ties():
         ax.plot([x + o for o in offsets], values, "o", color=BLUE, ms=3.5, alpha=0.5, mew=0)
         mean = sum(values) / len(values)
         ax.plot([x - 0.26, x + 0.26], [mean, mean], color=INK, lw=1.6)
-    link = 100 * data["link"]
-    ax.axhline(link, color=ORANGE, lw=1.6)
-    ax.annotate(f"ties ranked by ComplEx: {link:.1f}", (len(alphas) - 0.55, link), xytext=(0, -12),
-                textcoords="offset points", ha="right", color=ORANGE, fontsize=9)
     ax.set_xticks(range(len(alphas)), alphas)
     ax.set_xlabel(r"$\alpha$ (weight of the structural score)")
     ax.set_ylabel("Hits@1 (%)")
