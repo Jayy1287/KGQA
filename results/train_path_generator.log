@@ -1,0 +1,11 @@
+3132 training paths, 285 dev questions, 1639 test questions
+epoch 1/10 loss 1.2390
+epoch 2/10 loss 0.4705
+epoch 3/10 loss 0.3204
+epoch 4/10 loss 0.2377
+epoch 5/10 loss 0.1839
+epoch 6/10 loss 0.1476
+epoch 7/10 loss 0.1183
+epoch 8/10 loss 0.0939
+epoch 9/10 loss 0.0814
+epoch 10/10 loss 0.0700

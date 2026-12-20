@@ -1,0 +1,7 @@
+{
+  "model": "facebook/m2m100_418M",
+  "questions": 1639,
+  "exact_query_match": 0.2453,
+  "relation_path_match": 0.6504,
+  "path_extracted": 0.8871
+}

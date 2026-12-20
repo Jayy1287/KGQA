@@ -44,8 +44,8 @@ def main():
     generator = PathGenerator(args.model)
     generator.fit(pairs, args.epochs, args.batch_size, args.lr, args.seed, log=lambda m: print(m, flush=True))
     generator.save(str(args.out))
-    save_paths("results/paths/bart_test.jsonl", generator.predict([q.text for q in test], relations, keep=args.keep))
-    save_paths("results/paths/bart_dev.jsonl", generator.predict([train[i].text for i in dev], relations, keep=args.keep))
+    for split, questions in (("test", [q.text for q in test]), ("dev", [train[i].text for i in dev])):
+        save_paths(f"results/paths/bart_{split}.jsonl", generator.predict(questions, relations, keep=args.keep))
     Path("results/paths/dev_index.json").write_text(json.dumps(dev))
 
 
