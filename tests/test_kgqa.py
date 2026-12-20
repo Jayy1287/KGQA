@@ -66,6 +66,14 @@ def test_topic_entity_is_never_an_answer():
     assert 0 not in [c.entity for c in ranked]
 
 
+def test_graph_lookups():
+    kg = one_hot_kg([(1, 3, 4), (1, 3, 0), (1, 3, 4), (1, 1, 2), (0, 0, 1)], [])
+    assert kg.tails(1, 3) == [0, 4]
+    assert kg.tails(4, 0) == []
+    assert kg.out_relations(1) == [1, 3]
+    assert kg.out_relations(4) == []
+
+
 def test_unknown_relation_and_empty_path_give_none():
     kg = one_hot_kg([(0, 0, 1)], [])
     assert BeamExecutor(kg).run([(0, ["nope"]), (0, [])]) == [None, None]

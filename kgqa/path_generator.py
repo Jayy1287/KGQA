@@ -18,8 +18,9 @@ class PathGenerator:
         self.tokenizer = AutoTokenizer.from_pretrained(model)
         self.model = AutoModelForSeq2SeqLM.from_pretrained(model).to(self.device)
 
-    def fit(self, pairs: Sequence[Tuple[str, Sequence[str]]], epochs: int = 10, batch_size: int = 16,
-            lr: float = 5e-5, seed: int = 0, log: Callable[[str], None] = print) -> None:
+    def fit(self, pairs: Sequence[Tuple[str, Sequence[str]]], epochs: int = 10,
+            batch_size: int = 16, lr: float = 5e-5, seed: int = 0,
+            log: Callable[[str], None] = print) -> None:
         """Fine-tune on (question, relation path) pairs with a linear decay schedule."""
         torch.manual_seed(seed)
         rng, pairs = random.Random(seed), list(pairs)
@@ -32,10 +33,11 @@ class PathGenerator:
             total = 0.0
             for i in range(0, len(pairs), batch_size):
                 batch = pairs[i:i + batch_size]
+                # few distinct shapes: avoids repeated kernel compilation on Apple GPUs
                 inputs = self.tokenizer([normalise(q) for q, _ in batch], padding=True,
-                                        truncation=True, max_length=64, return_tensors="pt")
+                                        truncation=True, max_length=64, pad_to_multiple_of=32, return_tensors="pt")
                 labels = self.tokenizer([" ".join(p) for _, p in batch], padding=True,
-                                        truncation=True, max_length=96, return_tensors="pt").input_ids
+                                        truncation=True, max_length=96, pad_to_multiple_of=48, return_tensors="pt").input_ids
                 labels[labels == self.tokenizer.pad_token_id] = -100
                 loss = self.model(**inputs.to(self.device), labels=labels.to(self.device)).loss
                 loss.backward()
@@ -50,11 +52,13 @@ class PathGenerator:
     def predict(self, questions: Sequence[str], valid_relations: Set[str], beams: int = 10,
                 keep: int = 3, batch_size: int = 32) -> List[List[ScoredPath]]:
         """Best ``keep`` distinct paths made of known relations, scores summing to 1."""
-        self.model.eval()
+        # decoding grows the sequence each step, which Apple GPUs handle slowly
+        device = "cpu" if self.device == "mps" else self.device
+        self.model.eval().to(device)
         results: List[List[ScoredPath]] = []
         for i in range(0, len(questions), batch_size):
             batch = self.tokenizer([normalise(q) for q in questions[i:i + batch_size]], padding=True,
-                                   truncation=True, max_length=64, return_tensors="pt").to(self.device)
+                                   truncation=True, max_length=64, return_tensors="pt").to(device)
             out = self.model.generate(**batch, num_beams=beams, num_return_sequences=beams,
                                       max_new_tokens=96, no_repeat_ngram_size=0, early_stopping=True,
                                       return_dict_in_generate=True, output_scores=True)
@@ -69,6 +73,7 @@ class PathGenerator:
                 top = sorted(found.items(), key=lambda x: -x[1])[:keep]
                 weights = torch.softmax(torch.tensor([s for _, s in top]), dim=0).tolist() if top else []
                 results.append([ScoredPath(p, w) for (p, _), w in zip(top, weights)])
+        self.model.to(self.device)
         return results
 
     def save(self, path: str) -> None:

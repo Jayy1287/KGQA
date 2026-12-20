@@ -24,8 +24,8 @@ class BeamExecutor:
     A (head, relation) pair often has several observed tails, and these all score
     exactly 1. ``ties`` sets the order among them:
 
-    * ``"link"``   - by ComplEx probability (default; deterministic and informed)
-    * ``"index"``  - by entity id (deterministic, uninformed)
+    * ``"link"``   - by ComplEx probability (default; deterministic)
+    * ``"index"``  - by entity id (deterministic, but depends on how ids were assigned)
     * ``"random"`` - shuffled with ``seed`` (measures sensitivity to tie order)
     """
 
@@ -40,27 +40,20 @@ class BeamExecutor:
 
     def _precompute(self, pairs: Iterable[Tuple[int, int]]) -> None:
         todo = [p for p in dict.fromkeys(pairs) if p not in self.cache]
-        n_entities = len(self.kg.entities)
+        # enough to leave ``beam`` predictions after dropping the head and observed tails
+        width = min(2 * self.beam + 1, len(self.kg.entities))
         for start in range(0, len(todo), self.batch_size):
             batch = todo[start:start + self.batch_size]
             probs = self.kg.tail_probabilities([h for h, _ in batch], [r for _, r in batch])
-            observed = [sorted({t for t in self.kg.tails(h, r) if t != h}) for h, r in batch]
-            rows = torch.tensor([i for i, o in enumerate(observed) for _ in o], dtype=torch.long)
-            cols = torch.tensor([t for o in observed for t in o], dtype=torch.long)
-            edge_probs = probs[rows.to(probs.device), cols.to(probs.device)].cpu().tolist()
-            # exclude observed tails and the head itself, then keep the best of the rest
-            probs[rows.to(probs.device), cols.to(probs.device)] = -1.0
-            probs[torch.arange(len(batch)), torch.tensor([h for h, _ in batch])] = -1.0
-            values, indices = torch.topk(probs, min(self.beam, n_entities), dim=1)
-            values, indices = values.cpu().tolist(), indices.cpu().tolist()
-            pos = 0
-            for i, pair in enumerate(batch):
-                n = len(observed[i])
-                self.cache[pair] = (
-                    list(zip(observed[i], edge_probs[pos:pos + n])),
-                    [(e, p) for e, p in zip(indices[i], values[i]) if p >= 0],
-                )
-                pos += n
+            observed = [[t for t in self.kg.tails(h, r) if t != h] for h, r in batch]
+            rows = torch.tensor([i for i, tails in enumerate(observed) for _ in tails], dtype=torch.long)
+            cols = torch.tensor([t for tails in observed for t in tails], dtype=torch.long)
+            edge_probs = iter(probs[rows.to(probs.device), cols.to(probs.device)].tolist())
+            values, indices = torch.topk(probs, width, dim=1)
+            for pair, tails, ids, scores in zip(batch, observed, indices.tolist(), values.tolist()):
+                skip = {pair[0], *tails}
+                predicted = [(e, p) for e, p in zip(ids, scores) if e not in skip]
+                self.cache[pair] = (list(zip(tails, edge_probs)), predicted[:self.beam])
 
     def _expand(self, head: int, relation: int) -> List[Candidate]:
         observed, predicted = self.cache[(head, relation)]
