@@ -24,7 +24,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, default=Path("data/Data"))
     p.add_argument("--kg", type=Path, default=Path("artifacts/kg.pt"))
-    p.add_argument("--epochs", type=int, default=30)
+    p.add_argument("--epochs", type=int, default=20)
     p.add_argument("--seeds", type=int, default=3)
     p.add_argument("--out", type=Path, default=Path("results/relation_selection.json"))
     args = p.parse_args()
