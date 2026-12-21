@@ -1,0 +1,56 @@
+{
+  "first": "results",
+  "second": "results/half",
+  "metric": "hits@1",
+  "systems": {
+    "beamqa_max": {
+      "first": 0.7291,
+      "second": 0.5522,
+      "only_first": 339,
+      "only_second": 49,
+      "p": 1.83e-54
+    },
+    "beamqa_noisy_or": {
+      "first": 0.7297,
+      "second": 0.5509,
+      "only_first": 341,
+      "only_second": 48,
+      "p": 1.5e-55
+    },
+    "bart_max": {
+      "first": 0.6931,
+      "second": 0.5272,
+      "only_first": 318,
+      "only_second": 46,
+      "p": 3.75e-51
+    },
+    "bart_noisy_or": {
+      "first": 0.6937,
+      "second": 0.5265,
+      "only_first": 320,
+      "only_second": 46,
+      "p": 1.22e-51
+    },
+    "sparql_paths": {
+      "first": 0.6229,
+      "second": 0.4753,
+      "only_first": 271,
+      "only_second": 29,
+      "p": 2.11e-50
+    },
+    "hybrid_beamqa_sparql": {
+      "first": 0.7261,
+      "second": 0.554,
+      "only_first": 343,
+      "only_second": 61,
+      "p": 9.54e-49
+    },
+    "hybrid_bart_sparql": {
+      "first": 0.7059,
+      "second": 0.5339,
+      "only_first": 324,
+      "only_second": 42,
+      "p": 4.36e-55
+    }
+  }
+}

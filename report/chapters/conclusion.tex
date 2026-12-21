@@ -7,21 +7,27 @@ runs over the edges and embeddings of the knowledge graph. This shared represent
 the two approaches straightforward to combine, and every answer can be traced to the path
 that produced it.
 
-On WebQSP, the hybrid raises \hits{1} from 68.3\% to 70.2\% over our BART path generator, a
+On WebQSP, the hybrid raises \hits{1} from 69.4\% to 70.6\% over our BART path generator, a
 significant improvement. Converting SPARQL into relation paths is central to this result: it
 keeps the part of the query the model gets right and discards the entity identifier it
-often gets wrong.
+often gets wrong. With the stronger BeamQA paths, the hybrid no longer helps.
 
 Other changes had little effect. Semantic similarity from pre-trained BERT and noisy-or
 aggregation did not significantly change accuracy, and cross-attention was less accurate than
 sequence generation at choosing relations. The analysis of tied answers explains why small
-differences need care: the order of ties alone shifts \hits{1} by about a point.
+differences need care: the order of ties alone shifts \hits{1} by up to two points.
+
+On the graph with half of its triples removed, every system loses 15 to 18 points. Link
+prediction recovers a fifth to a third of that loss, which confirms its value on incomplete
+graphs, but the hybrid does not gain more there, because both branches depend on the same
+missing edges. On the full graph, predicted edges slightly hurt \hits{1}: a guessed answer
+can outrank an observed one reached by a weaker path.
 
 \section{Limitations}
 \begin{itemize}
   \item The topic entity is given. A deployed system would also need entity linking, and its
   errors would lower the accuracy reported here.
-  \item The evaluation covers one dataset and one graph.
+  \item The evaluation covers one dataset and two versions of one graph.
   \item Constraints in the generated SPARQL, such as dates or types, are not used.
   \item The path generator was trained with a single random seed.
   \item The hybrid weight is chosen by cross-validation on the test questions, as no
@@ -30,8 +36,10 @@ differences need care: the order of ties alone shifts \hits{1} by about a point.
 
 \section{Future work}
 \begin{itemize}
-  \item \textbf{Incomplete graphs.} Evaluate on the version of the graph with half of its
-  edges removed, where link prediction should matter most.
+  \item \textbf{Observed edges first.} Rank answers reached through observed edges above
+  predicted ones, and fall back on link prediction only when no path has an observed answer.
+  This should keep the gain on incomplete graphs without the loss on complete ones. The rule
+  should be chosen on development data.
   \item \textbf{Constraints.} Use the filters of the generated query to separate tied
   answers, which are currently ordered without reference to the question.
   \item \textbf{Joint training.} Measure the effect of the contrastive and triplet losses of

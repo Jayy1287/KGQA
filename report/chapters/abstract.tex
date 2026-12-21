@@ -7,9 +7,11 @@ paths, a fine-tuned M2M100 model generates SPARQL that is converted into relatio
 and one beam search executor runs both over Freebase edges and ComplEx embeddings. The
 evidence is combined with a noisy-or.
 
-On the 1,639 test questions of WebQSP, the hybrid reaches 70.2\% \hits{1}, compared with
-68.3\% for BART paths alone ($p=0.002$) and 61.2\% for SPARQL paths alone. With the path
-predictions released by the BeamQA authors, it reaches 73.3\%. Blending in BERT similarity
-and aggregating paths with a noisy-or have little effect. We also show that the order of
-tied answers shifts \hits{1} by about one point, more than these scoring changes do, and
-that the gain from the hybrid holds across random tie orders.
+On the 1,639 test questions of WebQSP, the hybrid reaches 70.6\% \hits{1}, compared with
+69.4\% for BART paths alone ($p=0.04$) and 62.3\% for SPARQL paths alone. With the stronger
+path predictions released by the BeamQA authors, the hybrid gives no significant gain.
+Blending in BERT similarity and aggregating paths with a noisy-or have little effect, while
+the order of tied answers moves \hits{1} by up to two points. On a version of the graph with
+half of its triples removed, ComplEx link prediction raises \hits{1} by about four points,
+but the hybrid's gain does not grow. On the full graph, link prediction lowers \hits{1}
+slightly, and following observed edges only gives the best result, 74.6\%.

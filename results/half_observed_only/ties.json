@@ -1,0 +1,27 @@
+{
+  "test_questions": 1639,
+  "dev_questions": 285,
+  "beam": 20,
+  "graph": "kg_half.pt",
+  "link_prediction": false,
+  "link": 0.5095,
+  "index": 0.5088,
+  "random": {
+    "1.0": [],
+    "0.85": [],
+    "0.7": [],
+    "0.6": [],
+    "0.5": [],
+    "0.4": []
+  },
+  "hybrid_gain": {
+    "beamqa": {
+      "single": [],
+      "hybrid": []
+    },
+    "bart": {
+      "single": [],
+      "hybrid": []
+    }
+  }
+}

@@ -32,14 +32,17 @@ executor. Their evidence is then combined to rank the answers.
 \end{figure}
 
 \section{Dataset}
+\label{sec:dataset}
 Experiments use WebQuestions Semantic Parses (WebQSP)~\cite{yih2016}, an established
 benchmark of natural language questions grounded in Freebase~\cite{bollacker2008}. Each
 question is annotated with a SPARQL query and its answers. The questions are mostly
 factoid, and their core relation paths have one or two hops.
 
 We use the split and graph released with BeamQA~\cite{atif2023}: 2,850 training and
-1,639 test questions, and a Freebase subgraph with 1.88 million entities, 556 relations
-and 5.76 million triples. Eleven test questions have no annotated answer in this
+1,639 test questions, and a Freebase subgraph with 1.89 million entities, 572 relations
+and 5.76 million triples. The release also contains an incomplete version of the graph, with
+half of the triples removed (1.88 million entities, 556 relations and 3.23 million triples),
+and ComplEx embeddings trained separately on each version. Eleven test questions have no annotated answer in this
 release. They are kept in the denominator, which caps \hits{k} at 99.3\%.
 
 We hold out a tenth of the training questions as a development set.
@@ -74,7 +77,8 @@ where $\phi$ is the ComplEx score~\cite{trouillon2016}
 \]
 The entity score is the product of $s$ over the hops. Link prediction lets a path
 continue across an edge that is missing from the graph. The embeddings are those released
-with BeamQA, trained with LibKGE~\cite{broscheit2020}.
+with BeamQA, trained with LibKGE~\cite{broscheit2020}. As an ablation, the executor can
+skip the second case and follow observed edges only.
 
 \subsection{Ordering tied answers}
 \label{sec:ties}

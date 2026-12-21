@@ -1,0 +1,133 @@
+{
+  "test_questions": 1639,
+  "dev_questions": 285,
+  "beam": 20,
+  "graph": "kg_full.pt",
+  "link_prediction": false,
+  "systems": {
+    "beamqa_max": {
+      "hits@1": 0.7413,
+      "ci95": [
+        0.7193,
+        0.7614
+      ],
+      "hits@3": 0.7895
+    },
+    "beamqa_noisy_or": {
+      "hits@1": 0.7419,
+      "ci95": [
+        0.72,
+        0.7614
+      ],
+      "hits@3": 0.7895
+    },
+    "bart_max": {
+      "hits@1": 0.6955,
+      "ci95": [
+        0.6736,
+        0.7163
+      ],
+      "hits@3": 0.7322
+    },
+    "bart_noisy_or": {
+      "hits@1": 0.6962,
+      "ci95": [
+        0.6736,
+        0.7175
+      ],
+      "hits@3": 0.7322
+    },
+    "sparql_paths": {
+      "hits@1": 0.6162,
+      "ci95": [
+        0.5924,
+        0.6394
+      ],
+      "hits@3": 0.6162
+    },
+    "hybrid_beamqa_sparql": {
+      "hits@1": 0.7456,
+      "ci95": [
+        0.7236,
+        0.7657
+      ],
+      "hits@3": 0.798
+    },
+    "hybrid_bart_sparql": {
+      "hits@1": 0.7151,
+      "ci95": [
+        0.6925,
+        0.7352
+      ],
+      "hits@3": 0.7578
+    }
+  },
+  "mcnemar": {
+    "beamqa_max vs beamqa_noisy_or": {
+      "only_first": 0,
+      "only_second": 1,
+      "p": 1.0
+    },
+    "bart_max vs bart_noisy_or": {
+      "only_first": 0,
+      "only_second": 1,
+      "p": 1.0
+    },
+    "beamqa_noisy_or vs hybrid_beamqa_sparql": {
+      "only_first": 19,
+      "only_second": 25,
+      "p": 0.451
+    },
+    "bart_noisy_or vs hybrid_bart_sparql": {
+      "only_first": 31,
+      "only_second": 62,
+      "p": 0.00171
+    }
+  },
+  "fusion": {
+    "beamqa": {
+      "chosen_per_fold": [
+        0.3,
+        0.1,
+        0.1,
+        0.3,
+        0.3
+      ],
+      "hits@1_by_weight": {
+        "0.0": 0.7486,
+        "0.1": 0.7492,
+        "0.2": 0.7486,
+        "0.3": 0.7498,
+        "0.4": 0.748,
+        "0.5": 0.7468,
+        "0.6": 0.7468,
+        "0.7": 0.7468,
+        "0.8": 0.7468,
+        "0.9": 0.7468,
+        "1.0": 0.7468
+      }
+    },
+    "bart": {
+      "chosen_per_fold": [
+        0.6,
+        0.6,
+        0.6,
+        0.6,
+        0.6
+      ],
+      "hits@1_by_weight": {
+        "0.0": 0.7041,
+        "0.1": 0.7071,
+        "0.2": 0.7053,
+        "0.3": 0.7102,
+        "0.4": 0.7114,
+        "0.5": 0.7114,
+        "0.6": 0.7151,
+        "0.7": 0.7151,
+        "0.8": 0.7151,
+        "0.9": 0.7151,
+        "1.0": 0.7151
+      }
+    }
+  }
+}

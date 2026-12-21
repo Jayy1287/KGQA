@@ -1,0 +1,56 @@
+{
+  "first": "results/half_observed_only",
+  "second": "results/half",
+  "metric": "hits@1",
+  "systems": {
+    "beamqa_max": {
+      "first": 0.5095,
+      "second": 0.5522,
+      "only_first": 20,
+      "only_second": 90,
+      "p": 8.64e-12
+    },
+    "beamqa_noisy_or": {
+      "first": 0.5095,
+      "second": 0.5509,
+      "only_first": 21,
+      "only_second": 89,
+      "p": 3.77e-11
+    },
+    "bart_max": {
+      "first": 0.4832,
+      "second": 0.5272,
+      "only_first": 5,
+      "only_second": 77,
+      "p": 1.2e-17
+    },
+    "bart_noisy_or": {
+      "first": 0.4826,
+      "second": 0.5265,
+      "only_first": 6,
+      "only_second": 78,
+      "p": 4.54e-17
+    },
+    "sparql_paths": {
+      "first": 0.4063,
+      "second": 0.4753,
+      "only_first": 0,
+      "only_second": 113,
+      "p": 1.93e-34
+    },
+    "hybrid_beamqa_sparql": {
+      "first": 0.5107,
+      "second": 0.554,
+      "only_first": 26,
+      "only_second": 97,
+      "p": 7.97e-11
+    },
+    "hybrid_bart_sparql": {
+      "first": 0.4942,
+      "second": 0.5339,
+      "only_first": 27,
+      "only_second": 92,
+      "p": 1.73e-09
+    }
+  }
+}

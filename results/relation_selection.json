@@ -1,18 +1,18 @@
 {
-  "test_examples": 1623,
+  "test_examples": 1633,
   "seeds": 3,
   "selector": {
     "complex": [
-      0.663,
-      0.663,
-      0.6513
+      0.6754,
+      0.6644,
+      0.6705
     ],
     "bert": [
-      0.6426,
-      0.6433,
-      0.6242
+      0.6381,
+      0.6252,
+      0.6369
     ]
   },
-  "bart_first_relation": 0.732,
-  "m2m100_first_relation": 0.6716
+  "bart_first_relation": 0.7287,
+  "m2m100_first_relation": 0.6693
 }

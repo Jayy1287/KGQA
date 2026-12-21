@@ -20,21 +20,45 @@ WebQSP test set, 1,639 questions, topic entity given:
 
 | Paths from | Hits@1 | Hits@3 |
 |---|---|---|
-| SPARQL only (M2M100) | 61.2 | 61.2 |
-| BART only (ours) | 68.3 | 72.2 |
-| **Hybrid: BART + SPARQL** | **70.2** | **75.1** |
-| BeamQA's released paths | 72.9 | 78.0 |
-| **Hybrid: BeamQA's paths + SPARQL** | **73.3** | **78.8** |
+| SPARQL only (M2M100) | 62.3 | 62.3 |
+| BART only (ours) | 69.4 | 73.7 |
+| **Hybrid: BART + SPARQL** | **70.6** | **76.0** |
+| BeamQA's released paths | 73.0 | 79.6 |
+| Hybrid: BeamQA's paths + SPARQL | 72.6 | 80.2 |
 
 ![Hits@1 by system with 95% confidence intervals](docs/figures/systems.png)
 
-- **The hybrid improves our path generator** by 1.9 points (64 questions fixed, 33 broken, McNemar
-  p = 0.002). With BeamQA's stronger paths the gain is smaller and not significant (p = 0.36).
+- **The hybrid improves our path generator** by 1.2 points (52 questions fixed, 32 broken, McNemar
+  p = 0.04), and the gain holds under all 20 random tie orders we tried. With BeamQA's stronger paths
+  it is not significant (p = 0.50).
 - **Extracting paths from SPARQL matters.** Only 24.5% of the generated queries match the reference
   exactly, but 65.0% have the right relation path.
 - **Tie order matters more than score weighting.** Many questions have several observed answers that
-  score the same. Shuffling them moves Hits@1 by about a point, more than tuning the BERT similarity
-  weight does. The hybrid's gain holds under all 20 random orders we tried.
+  score the same. Shuffling them moves Hits@1 by up to two points, more than tuning the BERT similarity
+  weight does. Ordering ties by ComplEx probability is about a point better than a random order.
+
+### Incomplete graph
+
+The same evaluation on BeamQA's version of the graph with half of its triples removed, with and
+without ComplEx link prediction (Hits@1):
+
+| Paths from | Full graph, observed edges | Full graph, + ComplEx | Half graph, observed edges | Half graph, + ComplEx |
+|---|---|---|---|---|
+| SPARQL only | 61.6 | 62.3 | 40.6 | 47.5 |
+| BART only (ours) | 69.6 | 69.4 | 48.3 | 52.7 |
+| Hybrid: BART + SPARQL | 71.5 | 70.6 | 49.4 | 53.4 |
+| BeamQA's released paths | 74.2 | 73.0 | 50.9 | 55.1 |
+| Hybrid: BeamQA's paths + SPARQL | **74.6** | 72.6 | 51.1 | **55.4** |
+
+![Hits@1 on the full and half graph, with and without link prediction](docs/figures/incomplete.png)
+
+- **Link prediction pays off on the incomplete graph:** about +4 Hits@1 and +8 Hits@3 (BeamQA's paths:
+  89 questions fixed, 21 broken, p < 1e-10).
+- **On the full graph it slightly hurts Hits@1** (3 fixed, 23 broken, p < 1e-4). A guessed answer from
+  the best path can outrank an observed answer from a weaker one. Using predicted edges only as a
+  fallback is the next thing to try.
+- **The hybrid does not gain more on the incomplete graph** (+0.7, p = 0.21): both branches depend on
+  the same missing edges.
 
 ## How it works
 
@@ -71,10 +95,11 @@ The tests use a toy graph and need no downloads. For the full experiments, get t
 in [docs/DATA.md](docs/DATA.md), then:
 
 ```sh
-python scripts/prepare_data.py              # build the graph artifact
+python scripts/prepare_data.py              # build the graph artifact (--kg half for the incomplete graph)
 python scripts/train_path_generator.py      # fine-tune BART
 python scripts/extract_sparql_paths.py      # optional: needs the raw Text2SPARQL output
-python scripts/evaluate.py                  # all tables; writes results/*.json
+python scripts/evaluate.py                  # all tables; writes results/*.json (--observed-only: no link prediction)
+python scripts/compare_runs.py A B          # paired comparison of two result folders
 python scripts/train_relation_selector.py   # cross-attention study
 python scripts/plot_results.py              # figures
 ```

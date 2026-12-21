@@ -3,9 +3,12 @@
 
 All results are on the 1,639 WebQSP test questions, with a beam of 20 and ties ordered by
 ComplEx probability unless stated otherwise. Intervals are 95\% bootstrap intervals over
-questions. Paired comparisons use the exact McNemar test on \hits{1}.
+questions. Paired comparisons use the exact McNemar test on \hits{1}. Sections
+\ref{sec:systems} to \ref{sec:selector} use the full graph; Section~\ref{sec:incomplete}
+repeats the evaluation on the graph with half of its edges removed.
 
 \section{Comparison of systems}
+\label{sec:systems}
 Table~\ref{tab:systems} and Figure~\ref{fig:systems} compare the configurations. The
 hybrid weight $\lambda$ is chosen by five-fold cross-validation.
 
@@ -15,18 +18,18 @@ hybrid weight $\lambda$ is chosen by five-fold cross-validation.
 \toprule
 Path source & Aggregation & \hits{1} & 95\% interval & \hits{3}\\
 \midrule
-SPARQL (M2M100) & -- & 61.2 & 58.8--63.4 & 61.2\\
-BART (ours) & best path & 68.3 & 66.1--70.4 & 72.2\\
-BART (ours) & noisy-or & 68.3 & 66.2--70.4 & 72.2\\
-\textbf{BART (ours) + SPARQL} & noisy-or & \textbf{70.2} & 68.0--72.4 & \textbf{75.1}\\
+SPARQL (M2M100) & -- & 62.3 & 59.9--64.7 & 62.3\\
+BART (ours) & best path & 69.3 & 67.0--71.5 & 73.7\\
+BART (ours) & noisy-or & 69.4 & 67.1--71.5 & 73.7\\
+\textbf{BART (ours) + SPARQL} & noisy-or & \textbf{70.6} & 68.4--72.7 & \textbf{76.0}\\
 \midrule
-BeamQA release & best path & 72.8 & 70.5--74.9 & 78.0\\
-BeamQA release & noisy-or & 72.9 & 70.7--74.9 & 78.0\\
-\textbf{BeamQA release + SPARQL} & noisy-or & \textbf{73.3} & 71.0--75.3 & \textbf{78.8}\\
+BeamQA release & best path & 72.9 & 70.7--75.0 & 79.6\\
+BeamQA release & noisy-or & \textbf{73.0} & 70.8--75.0 & 79.6\\
+BeamQA release + SPARQL & noisy-or & 72.6 & 70.4--74.7 & \textbf{80.2}\\
 \bottomrule
 \end{tabular}
-\caption{\hits{k} (\%) on WebQSP. The SPARQL branch proposes one path per question, so its
-\hits{1} and \hits{3} are equal.}
+\caption{\hits{k} (\%) on WebQSP with the full graph. The SPARQL branch proposes one path per
+question, so its \hits{1} and \hits{3} are equal.}
 \label{tab:systems}
 \end{table}
 
@@ -38,15 +41,16 @@ BeamQA release & noisy-or & 72.9 & 70.7--74.9 & 78.0\\
 \end{figure}
 
 \paragraph{The hybrid improves on our path generator.} Adding SPARQL paths to our BART
-paths raises \hits{1} from 68.3\% to 70.2\%. It corrects 64 questions and breaks 33
-($p=0.002$). \hits{3} rises by 2.9 points.
+paths raises \hits{1} from 69.4\% to 70.6\%. It corrects 52 questions and breaks 32
+($p=0.04$). \hits{3} rises by 2.3 points.
 
-\paragraph{The gain is smaller with stronger paths.} With the BeamQA paths, the hybrid
-corrects 18 questions and breaks 12, which is not significant ($p=0.36$). The stronger the
-path generator, the fewer errors the second branch can correct.
+\paragraph{The gain disappears with stronger paths.} With the BeamQA paths, the hybrid
+corrects 25 questions and breaks 31 ($p=0.50$): \hits{1} does not change significantly,
+while \hits{3} rises by 0.6 points. The stronger the path generator, the fewer errors the
+second branch can correct.
 
 \paragraph{Noisy-or has little effect.} Compared with keeping the best path, it changes the
-result of two questions with the BeamQA paths and one with ours. With three paths per
+result of one question with the BeamQA paths and three with ours. With three paths per
 question, different paths rarely lead to the same entity.
 
 \section{The semantic parsing branch}
@@ -54,15 +58,16 @@ The M2M100 model reproduces the reference query exactly for 24.5\% of the test q
 The extracted relation path matches the reference for 65.0\%. Many of the remaining errors
 are therefore in the entity identifier, which the question does not contain. Converting
 queries to paths recovers much of this loss: executed from the known topic entity, the
-paths answer 61.2\% of the questions.
+paths answer 62.3\% of the questions.
 
 \section{Weight of the semantic similarity}
 Table~\ref{tab:alpha} varies $\alpha$ in Equation~\ref{eq:alpha}. The effect is small. Over
-the whole range, \hits{1} varies by 0.2 points with the BeamQA paths and 0.7 points with
-ours, and \hits{3} does not change. On the development set the best setting is
-$\alpha\geq0.85$, so the structural score alone is sufficient. Mean-pooled BERT embeddings
-without fine-tuning do not separate the candidate paths of a question well. A likely reason
-is that these paths often share most of their words.
+the whole range, \hits{1} varies by 0.6 points with the BeamQA paths and 1.6 points with
+ours, and \hits{3} does not change. On the test set $\alpha=0.85$ is best for both, by 0.2
+and 0.6 points, but the development set does not separate it from $\alpha=1$, so the
+structural score alone is used elsewhere. Mean-pooled BERT embeddings without fine-tuning do
+not separate the candidate paths of a question well. A likely reason is that these paths
+often share most of their words.
 
 \begin{table}[htbp]
 \centering
@@ -70,12 +75,12 @@ is that these paths often share most of their words.
 \toprule
 $\alpha$ & BeamQA paths & BART (ours) & BART (ours), dev\\
 \midrule
-1.00 & 72.9 & 68.3 & 71.2\\
-0.85 & 72.9 & 68.6 & 71.2\\
-0.70 & 72.8 & 68.7 & 70.5\\
-0.60 & 72.9 & 68.6 & 69.8\\
-0.50 & 72.9 & 68.4 & 70.5\\
-0.40 & 72.7 & 68.0 & 69.8\\
+1.00 & 73.0 & 69.4 & 71.9\\
+0.85 & 73.2 & 69.9 & 71.9\\
+0.70 & 73.1 & 69.6 & 71.2\\
+0.60 & 73.0 & 69.5 & 70.5\\
+0.50 & 72.9 & 69.1 & 70.9\\
+0.40 & 72.5 & 68.3 & 70.2\\
 \bottomrule
 \end{tabular}
 \caption{Effect of $\alpha$ on \hits{1} (\%), with noisy-or aggregation. Smaller $\alpha$
@@ -87,11 +92,11 @@ gives more weight to BERT similarity.}
 \label{sec:tieresults}
 When a question asks for one of several facts, all observed answers tie at a score of 1.
 We repeated the evaluation with 20 random tie orders (Figure~\ref{fig:ties}). With the
-BeamQA paths and $\alpha=1$, \hits{1} ranges from 72.5\% to 73.6\% with a mean of 73.2\%.
-The tie order alone therefore moves the result by 1.1 points, several times the effect of
-$\alpha$. Ordering ties by entity identifier gives 73.8\%, near the top of what random orders
-produce. Ordering them by ComplEx probability gives 72.9\%, no better than the random average. Its
-benefit is reproducibility, not accuracy.
+BeamQA paths and $\alpha=1$, \hits{1} ranges from 70.9\% to 73.0\% with a mean of 71.9\%.
+The tie order alone therefore moves the result by 2.1 points, more than any setting of
+$\alpha$. Ordering ties by ComplEx probability gives 73.0\%, at the top of this range, and
+ordering them by entity identifier gives 72.9\%. Ranking tied facts by how plausible the
+embeddings find them is thus worth about one point over an arbitrary order.
 
 \begin{figure}[htbp]
 \centering
@@ -101,20 +106,22 @@ bars mark the means.}
 \label{fig:ties}
 \end{figure}
 
-The hybrid is robust to this effect. Across the same 20 orders it improves our BART paths
-by 1.4 points on average (0.3 to 2.7) and the BeamQA paths by 0.7 points (0.1 to 1.2). The
-gain is positive in every case.
+The gain from the hybrid holds for our paths across the same 20 orders: 1.5 points on average
+(0.5 to 2.3), positive in every case. With the BeamQA paths it averages 0.3 points ($-0.3$ to
+1.1) and is positive in 16 of the 20 orders.
 
 Differences of about one point on this benchmark should be read with care unless the
 handling of ties is reported.
 
 \section{Cross-attention relation selection}
+\label{sec:selector}
 Table~\ref{tab:selector} compares ways of choosing the first relation of the path, over the
-1,623 test questions whose gold relation leaves the topic entity in the graph. There are
+1,633 test questions whose gold relation leaves the topic entity in the graph. There are
 18.4 candidate relations per question on average. The cross-attention selector is well above
 chance but below the BART generator, even though BART does not see the candidates. This is
-why the pipeline uses sequence generation. ComplEx embeddings serve slightly better as
-relation representations than BERT embeddings of the relation names.
+why the pipeline uses sequence generation. ComplEx embeddings serve better as relation
+representations than BERT embeddings of the relation names, and bring the selector level with
+the M2M100 branch.
 
 \begin{table}[htbp]
 \centering
@@ -122,13 +129,70 @@ relation representations than BERT embeddings of the relation names.
 \toprule
 Method & Accuracy (\%)\\
 \midrule
-Cross-attention, BERT relation names & 63.7\\
-Cross-attention, ComplEx relation embeddings & 65.9\\
-M2M100, first relation of the SPARQL path & 67.2\\
-BART, first relation of the top path & \textbf{73.2}\\
+Cross-attention, BERT relation names & 63.3\\
+Cross-attention, ComplEx relation embeddings & 67.0\\
+M2M100, first relation of the SPARQL path & 66.9\\
+BART, first relation of the top path & \textbf{72.9}\\
 \bottomrule
 \end{tabular}
 \caption{Accuracy at selecting the first relation. Cross-attention results are means over
 three seeds.}
 \label{tab:selector}
 \end{table}
+
+\section{Incomplete graph}
+\label{sec:incomplete}
+BeamQA releases a second version of the graph with half of its triples removed, and ComplEx
+embeddings trained only on the remaining half (Section~\ref{sec:dataset}). We ran the same
+evaluation on it, with the same path predictions, and repeated both graphs with link
+prediction turned off, so that paths follow observed edges only. Table~\ref{tab:incomplete}
+and Figure~\ref{fig:incomplete} give the results.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Full graph} & \multicolumn{2}{c}{Half graph}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Path source & observed & + ComplEx & observed & + ComplEx\\
+\midrule
+SPARQL (M2M100) & 61.6 & 62.3 & 40.6 & 47.5\\
+BART (ours) & 69.6 & 69.4 & 48.3 & 52.7\\
+BART (ours) + SPARQL & 71.5 & 70.6 & 49.4 & 53.4\\
+BeamQA release & 74.2 & 73.0 & 50.9 & 55.1\\
+BeamQA release + SPARQL & \textbf{74.6} & 72.6 & 51.1 & \textbf{55.4}\\
+\bottomrule
+\end{tabular}
+\caption{\hits{1} (\%) with and without link prediction, on the full graph and on the graph
+with half of its triples removed. All rows use noisy-or aggregation.}
+\label{tab:incomplete}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/incomplete.pdf}
+\caption{\hits{1} on both graphs, following observed edges only (grey) and with ComplEx link
+prediction (blue).}
+\label{fig:incomplete}
+\end{figure}
+
+\paragraph{Removing half of the graph costs 15 to 24 points.} With link prediction, every
+system loses between 14.8 and 17.9 points of \hits{1}; following observed edges only, it
+loses between 21.0 and 23.5.
+
+\paragraph{On the incomplete graph, link prediction recovers a fifth to a third of the loss.}
+With the BeamQA paths it corrects 89 questions and breaks 21 ($p<10^{-10}$), raising \hits{1}
+by 4.2 points and \hits{3} from 53.4\% to 61.8\%. With our paths it corrects 78 and breaks 6.
+The SPARQL paths gain most, 6.9 points, without losing a single question.
+
+\paragraph{On the full graph, link prediction lowers \hits{1}.} With the BeamQA paths it
+corrects 3 questions and breaks 23 ($p<10^{-4}$); for the hybrid with the BeamQA paths the
+counts are 3 and 35. When the best path has no observed answer, ComplEx supplies a guessed
+one, which can outrank a correct answer that a lower-ranked path reaches through observed
+edges. \hits{3} still rises, from 79.0\% to 79.6\% with the BeamQA paths. Without link
+prediction, the hybrid with the BeamQA paths reaches 74.6\%, the best \hits{1} in this report.
+
+\paragraph{The hybrid does not gain more on the incomplete graph.} With link prediction, the
+SPARQL paths add 0.7 points to ours on the half graph (45 corrected, 33 broken, $p=0.21$),
+compared with 1.2 points on the full graph. The extracted SPARQL paths depend on the same
+missing edges as the predicted ones, so the two branches fail together.
