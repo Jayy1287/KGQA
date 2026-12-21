@@ -27,13 +27,17 @@ class BeamExecutor:
     * ``"link"``   - by ComplEx probability (default; deterministic)
     * ``"index"``  - by entity id (deterministic, but depends on how ids were assigned)
     * ``"random"`` - shuffled with ``seed`` (measures sensitivity to tie order)
+
+    With ``predict_missing=False`` only observed edges are followed: the ablation
+    without link prediction. ComplEx probabilities still order ties.
     """
 
     def __init__(self, kg: KnowledgeGraph, beam: int = 20, ties: str = "link",
-                 seed: int = 0, batch_size: int = 64):
+                 seed: int = 0, batch_size: int = 64, predict_missing: bool = True):
         if ties not in ("link", "index", "random"):
             raise ValueError(f"unknown tie policy: {ties}")
         self.kg, self.beam, self.ties, self.batch_size = kg, beam, ties, batch_size
+        self.predict_missing = predict_missing
         self.rng = random.Random(seed)
         # (head, relation) -> ([(observed tail, prob)], [(unobserved tail, prob)])
         self.cache: Dict[Tuple[int, int], Tuple[list, list]] = {}
@@ -63,7 +67,8 @@ class BeamExecutor:
             observed = list(observed)
             self.rng.shuffle(observed)
         out = [Candidate(e, 1.0, p) for e, p in observed[:self.beam]]
-        out += [Candidate(e, p, p) for e, p in predicted[:self.beam - len(out)]]
+        if self.predict_missing:
+            out += [Candidate(e, p, p) for e, p in predicted[:self.beam - len(out)]]
         return out
 
     def run(self, queries: Sequence[Tuple[int, Sequence[str]]]) -> List[Optional[List[Candidate]]]:

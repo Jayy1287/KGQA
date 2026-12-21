@@ -51,6 +51,11 @@ def test_missing_edge_is_bridged_by_link_prediction():
     assert 0.9 < ranked[0].score < 1.0
 
 
+def test_observed_only_does_not_bridge_missing_edges():
+    kg = one_hot_kg([(0, 0, 1)], [(1, 1, 2, 12.0)])
+    assert BeamExecutor(kg, beam=3, predict_missing=False).run([(0, ["directed_by", "born_in"])])[0] == []
+
+
 def test_link_policy_orders_tied_edges_by_embedding_score():
     kg = one_hot_kg([(1, 3, 0), (1, 3, 4)], [(1, 3, 4, 3.0)])  # nolan directed both films
     assert BeamExecutor(kg, ties="link").run([(1, ["directed"])])[0][0].entity == 4

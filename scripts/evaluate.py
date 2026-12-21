@@ -24,12 +24,12 @@ WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
 
 class Evaluator:
-    def __init__(self, kg, beam):
-        self.kg, self.beam, self.cache = kg, beam, {}
+    def __init__(self, kg, beam, predict_missing=True):
+        self.kg, self.beam, self.cache, self.predict_missing = kg, beam, {}, predict_missing
 
     def evidence(self, questions, paths, similarity, ties="link", seed=0):
         """Run every path; keep its best entity together with the path's scores."""
-        executor = BeamExecutor(self.kg, self.beam, ties, seed)
+        executor = BeamExecutor(self.kg, self.beam, ties, seed, predict_missing=self.predict_missing)
         executor.cache = self.cache  # link predictions do not depend on the tie policy
         jobs = [(i, p) for i, row in enumerate(paths) for p in row if questions[i].topic in self.kg.entity_id]
         ranked = executor.run([(self.kg.entity_id[questions[i].topic], p.relations) for i, p in jobs])
@@ -80,6 +80,8 @@ def main():
     p.add_argument("--out", type=Path, default=Path("results"))
     p.add_argument("--beam", type=int, default=20)
     p.add_argument("--seeds", type=int, default=20, help="random tie orders")
+    p.add_argument("--observed-only", action="store_true",
+                   help="ablation: follow observed edges only, no link prediction")
     args = p.parse_args()
     start = time.time()
 
@@ -105,7 +107,7 @@ def main():
     def similarity(question, path):
         return float(vectors[normalise(question)] @ vectors[verbalise(path)])
 
-    ev = Evaluator(KnowledgeGraph.load(args.kg), args.beam)
+    ev = Evaluator(KnowledgeGraph.load(args.kg), args.beam, not args.observed_only)
     log("graph loaded")
     evidence = {name: ev.evidence(test, paths, similarity) for name, paths in sources.items()}
     dev_evidence = ev.evidence(dev, dev_paths, similarity)
@@ -158,15 +160,20 @@ def main():
     ties["hybrid_gain"] = robust
     log(f"{args.seeds} random tie orders done")
 
-    meta = {"test_questions": len(test), "dev_questions": len(dev), "beam": args.beam}
+    meta = {"test_questions": len(test), "dev_questions": len(dev), "beam": args.beam,
+            "graph": str(args.kg.name), "link_prediction": not args.observed_only}
+    args.out.mkdir(parents=True, exist_ok=True)
     for name, content in (("systems", {**meta, "systems": systems, "mcnemar": tests, "fusion": fusion}),
                           ("alpha", {**meta, **alpha}), ("ties", {**meta, **ties})):
         (args.out / f"{name}.json").write_text(json.dumps(content, indent=2) + "\n")
+    per_question = {name: {"hits@1": [int(x) for x in h1], "hits@3": [int(x) for x in h3]}
+                    for name, (h1, h3) in runs.items()}
+    (args.out / "per_question.json").write_text(json.dumps(per_question, separators=(",", ":")) + "\n")
     print(json.dumps({"systems": systems, "mcnemar": tests, "fusion": fusion, "alpha": alpha}, indent=1))
     print("random tie order, Hits@1 mean and range")
-    for a, v in ties["random"].items():
+    for a, v in ties["random"].items() if args.seeds else ():
         print(f"  alpha {a}: {mean(v):.4f} ({min(v):.4f}-{max(v):.4f})")
-    for name, v in robust.items():
+    for name, v in robust.items() if args.seeds else ():
         gain = [h - s for s, h in zip(v["single"], v["hybrid"])]
         print(f"  {name} + SPARQL: {mean(v['single']):.4f} -> {mean(v['hybrid']):.4f}, "
               f"gain {mean(gain):.4f} ({min(gain):.4f} to {max(gain):.4f})")
