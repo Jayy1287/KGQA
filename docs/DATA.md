@@ -10,7 +10,9 @@ Large files are not stored in Git. This page lists what is needed and where it g
 ```
 data/Data/Graph_data/Freebase/checkpoint_fb_full.pt     3.9 GB   ComplEx embeddings (LibKGE)
 data/Data/Graph_data/Freebase/FB_full.gpickle           270 MB   Freebase subgraph
-data/Data/Graph_data/Freebase/{entity,relation}_ids.del  33 MB   id tables
+data/Data/Graph_data/Freebase/{entity,relation}_ids_full.del     id tables for the full graph
+data/Data/Graph_data/Freebase/{entity,relation}_ids.del          id tables for the half graph
+data/Data/Graph_data/Freebase/{checkpoint_fb_half.pt,FB_half.gpickle}   optional: the half graph
 data/Data/QA_data/WQSP/{train_wqsp.csv,test_wqsp.txt}            WebQSP questions and answers
 data/Data/Path_gen/{train_noc,test_noc}.txt                      gold relation paths
 data/Data/Path_gen/outputs/wqsp_predictions_wscores.txt          BeamQA's released path predictions
@@ -20,7 +22,13 @@ data/Data/Path_gen/outputs/wqsp_predictions_wscores.txt          BeamQA's releas
 
 ```sh
 python scripts/prepare_data.py
+python scripts/prepare_data.py --kg half --out artifacts/kg_half.pt   # optional
 ```
+
+Each checkpoint has its own id tables, and embedding rows are looked up by position, so a
+mismatched pair silently scrambles every link prediction. `prepare_data.py` picks the pair whose
+sizes match the checkpoint and stops if there is none. The raw data and artifacts can live on an
+external drive: pass `--data`, `--out` and `--kg` paths.
 
 ## Models
 

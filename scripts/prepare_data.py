@@ -43,6 +43,24 @@ def load_ids(path):
     return torch.tensor([int(r[0]) for r in rows]), [r[1] for r in rows]
 
 
+def matching_ids(root, kind, entities, relations):
+    """The id files whose row counts match the checkpoint.
+
+    The release has one pair of id files per graph (``entity_ids.del`` for the
+    half graph, ``entity_ids_full.del`` for the full one). Embedding rows are looked
+    up by index, so the wrong pair silently scrambles every link prediction.
+    """
+    for suffix in ("_full", "") if kind == "full" else ("", "_full"):
+        e, r = root / f"entity_ids{suffix}.del", root / f"relation_ids{suffix}.del"
+        if e.exists() and r.exists():
+            entity_rows, names = load_ids(e)
+            relation_rows, relation_names = load_ids(r)
+            if len(names) == entities and len(relation_names) == relations:
+                return entity_rows, names, relation_rows, relation_names
+    raise SystemExit(f"no id files in {root} match the {kind} checkpoint "
+                     f"({entities} entities, {relations} relations)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, default=Path("data/Data"))
@@ -52,8 +70,7 @@ def main():
     root = args.data / "Graph_data" / "Freebase"
 
     E, R = load_libkge(root / f"checkpoint_fb_{args.kg}.pt")
-    entity_rows, entities = load_ids(root / "entity_ids.del")
-    relation_rows, relations = load_ids(root / "relation_ids.del")
+    entity_rows, entities, relation_rows, relations = matching_ids(root, args.kg, E.shape[0], R.shape[0])
     entity_id = {e: i for i, e in enumerate(entities)}
     relation_id = {r: i for i, r in enumerate(relations)}
 
