@@ -2,13 +2,15 @@
 
 This branch takes the system of the report (path generation, beam execution over
 Freebase with ComplEx link prediction, late fusion with Text2SPARQL) and asks
-three questions:
+five questions:
 
 1. Which part of the pipeline loses the most questions?
 2. On an incomplete graph, which questions does link prediction rescue, and which
    does it break?
 3. What is the cheapest change that recovers the lost questions, using only models
-   that run on a laptop CPU?
+   that run on a laptop?
+4. Do the findings hold on a second benchmark?
+5. Would a small language model do the selection better than a trained reranker?
 
 All numbers are strict Hits@1 on the 1,639 WebQSP test questions with the topic
 entity given, unless marked otherwise. The literature survey behind the choices
@@ -184,9 +186,216 @@ section 1:
 
 All of the gain is on questions whose evidence is still in the graph. The
 reranker fixes path selection; it does nothing for questions whose path was cut.
-Those remain the open problem of incomplete-graph KGQA.
+Section 4 goes after those.
 
-## 4. Position against the literature
+## 4. Recovering cut paths
+
+### Why the paths were cut
+
+`scripts/analyze_cut.py` matches the half graph to the full graph by entity and
+relation name and, for each of the 558 cut test questions, finds the edges of the
+gold path that the deletion removed.
+
+| | questions |
+|---|---|
+| cut questions | 558 |
+| one-hop / two-hop gold path | 251 / 307 |
+| the first hop is the one removed | 474 |
+| recoverable through a single link that survives | 190 |
+| of which through the reverse edge alone | 162 |
+
+Of the 969 removed gold-path edges, 264 still have their reverse in the graph
+(`people_born_here` from the city when `place_of_birth` from the person is gone),
+35 are joined by another relation between the same two entities, and 670 have no
+link left. The reverse survives so often because the split removed the two
+directions of a fact independently: of the entity pairs linked in both directions
+in the full graph, 33,141 lost one direction and kept the other, about as many as
+the 33,350 that kept or lost both. The graph still holds evidence for many of the
+removed edges; the executor simply never looks at it.
+
+### Rules mined from the incomplete graph
+
+`kgqa/completion.py` mines rules of the form r(x, y) ← s(x, y) and
+r(x, y) ← s(y, x) from the half graph itself, scored by PCA confidence as in AMIE:
+of the pairs where the body holds and x has some r-fact, the share where r holds
+too. Rules need a support of 5 and a confidence of 0.1, with at most ten per head.
+Mining takes 4 seconds and about 1 GB, and gives 390 rules for 233 relations, for
+example place_of_birth(x, y) ← people_born_here(y, x) with confidence 1.00.
+Two-hop bodies r(x, z) ← s(x, y) ∧ t(y, z), mined by sampling for the relations
+of the training gold paths, add 292 rules in 17 seconds.
+
+The executor now follows an edge in three tiers. An observed edge scores 1. If
+there is none, the edges that rules imply score the rule's confidence. Only if
+the rules give nothing does it ask ComplEx. Every answer remembers the weakest
+tier along its path, and answers through inferred and predicted edges are
+discounted separately (γ_rule and γ, both chosen on the development set).
+
+**Typed link prediction** restricts ComplEx's proposals for a relation to
+entities the relation already reaches somewhere in the graph. Alone it is worse
+than plain link prediction, because it cuts some right answers. After the rules
+it is better: the rules take the easy cases, and on what is left precision
+matters more than recall.
+
+### Ceilings with gold paths
+
+`scripts/evaluate_completion.py` runs the executor on the gold paths under each
+mode, which measures what a mechanism could recover with perfect path selection.
+
+| executor mode | cut test questions recovered (of 558) | test Hits@1 | cut dev questions recovered (of 109) |
+|---|---|---|---|
+| observed edges only | 0 | 57.7 | 0 |
+| link prediction | 126 | 65.4 | 27 |
+| typed link prediction | 106 | 64.2 | 22 |
+| rules | 135 | 65.9 | 27 |
+| rules, then link prediction | 155 | 67.1 | 32 |
+| **rules, then typed link prediction** | **178** | **68.5** | **35** |
+| two-hop rules, then typed link prediction | 186 | 68.6 | 34 |
+
+Rules alone recover more cut questions than link prediction (135 against 126)
+with no learned parameters, and the two are complementary: together they recover
+178, 41% more than link prediction. Two-hop rules add 8 on test and lose one on
+development.
+
+### In the full system
+
+![Half graph: intact and cut questions answered, before and after rule completion](figures/cut_recovery.png)
+
+Half graph, discounted mode, settings chosen on the development set:
+
+| | before (section 3) | with rule completion |
+|---|---|---|
+| BeamQA + SPARQL hybrid | 56.1 | 59.5 |
+| Reranker | 56.7 | 60.1 |
+| **Reranker + BeamQA + SPARQL** | 58.4 (55.9–60.7) | **62.4** (60.0–64.6) |
+| Hits@3 of the same | 66.3 | 70.1 |
+| cut questions answered (of 558) | 102 | 177 |
+| intact questions answered (of 993) | 850 | 838 |
+
+The full system fixes 119 questions and breaks 54 (McNemar p = 9×10⁻⁷); the
+hybrid without the reranker gains as much (91 fixed, 35 broken, p = 6×10⁻⁷), so
+completion and reranking add up. The development set sets γ_rule = 1 and γ = 0.3:
+answers through rules count like observed ones, and predicted answers, now typed,
+are trusted thirty times more than before (γ = 0.01). The price is 12 intact
+questions. Cut questions answered rise by three quarters, from 102 to 177; the
+same system answers 430 of them on the full graph. Much of the remaining gap
+involves the 670 removed edges that leave no trace in the graph.
+
+**Ablations.** Each row changes one thing in the main configuration:
+
+| | dev | test |
+|---|---|---|
+| main: one-hop rules in the executor, typed link prediction | 66.3 | 62.4 |
+| plain instead of typed link prediction | 64.6 | 60.8 |
+| typed link prediction, no rules | 60.4 | 58.3 |
+| rule-inferred paths also added to the reranker's candidates | 64.9 | 62.3 |
+| two-hop rules | 67.0 | 62.1 |
+| full graph, with rule completion (without: 81.4 / 77.8) | 79.6 | 76.6 |
+
+- **The rules do the work.** Typed link prediction without rules is no better
+  than the system of section 3 (58.3 against 58.4, 105 cut questions answered);
+  typing pays only once the rules have taken the cases they can explain.
+- **Completion belongs in the executor, not in the candidates.** Adding the
+  paths that rules make available to the candidate set gives the reranker more
+  distractors: its top path is a gold path for 60.7% of test questions instead
+  of 64.7%.
+- **Two-hop rules** score higher on development and slightly lower on test. The
+  main configuration was fixed to one-hop rules from the gold-path ceiling on the
+  development questions (35 against 34) before the full system was run. The two
+  are within 0.3 points on test.
+- **On the full graph the development set rejects completion** (79.6 against
+  81.4), and the test set agrees (−1.2). The full-graph system stays as in
+  section 3: completion is for graphs that are missing edges, and the development
+  set tells which case applies.
+
+## 5. A second benchmark: MetaQA
+
+MetaQA (Zhang et al., AAAI 2018) asks 1-, 2- and 3-hop questions over a movie
+graph of 43,234 entities, 9 relations and 133,582 facts, stored with an explicit
+inverse for each relation. The experiments use fixed random samples (seed 0) of
+1,500 training, 300 development and 1,000 test questions per hop, with the topic
+entity given. MetaQA has no annotated paths: the gold path of a question is the
+relation path of its hop count whose answers best match the gold answers (F1) on
+the full graph.
+
+The pipeline is the same, minus the generators (`scripts/metaqa_run.py`). The
+candidates are every relation path of one to three hops from the topic entity
+that the schema allows (a median of 282), ranked by the same MiniLM cross-encoder
+trained on the training sample, and executed with ComplEx (dimension 128, 1-N
+training, 20 epochs) trained on each graph. Two half graphs are compared:
+
+- **facts removed**: half of the facts, the two directions of a fact removed
+  together;
+- **edges removed**: half of the directed edges, each direction on its own, which
+  is how the WebQSP half graph was made (section 4).
+
+![MetaQA: Hits@1 and cut questions answered, by execution mode](figures/metaqa.png)
+
+| | full graph | half, facts removed | half, edges removed |
+|---|---|---|---|
+| test questions with the gold path cut (of 3,000) | 0 | 1,282 | 1,317 |
+| observed edges only | 98.3 | 58.8 | 57.8 |
+| + link prediction (discounted) | **98.5** | 62.3 | 70.3 |
+| + rules, typed link prediction | – | **62.4** | **76.4** (74.8–78.0) |
+| cut questions answered, best mode | – | 182 | 638 |
+| gold-path ceiling, best mode | 98.8 | 63.9 | 83.4 |
+
+- **The full graph is solved**: 98.5 (1-hop 96.2, 2-hop 99.9, 3-hop 99.5), in
+  the band of published systems (EmbedKGQA 97.5 / 98.8 / 94.8, TransferNet
+  97.5 / 100 / 100). The reranker's top path is a gold path for 99.5% of test
+  questions.
+- **The intact/cut split explains the half graphs again.** Intact questions are
+  answered as on the full graph (1,689 of 1,714 and 1,653 of 1,679); the whole
+  loss is on the cut questions.
+- **Rules help exactly when the graph keeps redundant evidence.** With edges
+  removed, 35 mined rules, mostly a relation and its inverse, add 170 cut
+  questions to link prediction (638 against 468): +6.1 points, 224 questions
+  fixed and 43 broken (p = 10⁻³⁰), a 3-hop score of 84.4. With facts removed
+  there is no redundancy left: 34 rules add 5 cut questions and change nothing
+  (26 fixed, 25 broken, p = 1.0). Link prediction must do all the work there, and
+  ComplEx recovers deleted MetaQA facts poorly (filtered MRR 0.17, Hits@1 0.12).
+
+The same deletion rate gives two benchmarks 14 points apart, and the difference
+is not in the questions but in how the triples were removed. Published
+half-graph MetaQA numbers (EmbedKGQA 83.9 / 91.8 / 70.3, TransferNet
+96.0 / 98.5 / 94.7, as tabulated by CBR-iKB) are far above both splits, and the
+papers do not specify the deletion well enough to reproduce it, so they are not
+compared here. Reporting the share of questions whose gold path was cut, as in
+this table, would make such numbers comparable.
+
+## 6. A small language model as the path selector
+
+Could an off-the-shelf language model replace the trained reranker? Qwen3-1.7B
+runs zero-shot in float16 on the laptop's GPU (Apple MPS), about a minute for the
+285 development questions (`scripts/llm_select_paths.py`). The prompt gives the
+question, the topic entity and the reranker's ten best paths labelled A to J. The
+model's log-probabilities of the ten letters give a distribution over the paths,
+which goes to the same executor. A mixture of the two distributions, with its
+weight, temperature and number of paths chosen on the development set, tests
+whether the model adds anything (`scripts/evaluate_llm.py`). Full graph:
+
+| | dev | test |
+|---|---|---|
+| the ten paths contain a gold path | 97.5% | 95.8% |
+| top path is a gold path: reranker | 64.9% | 64.7% |
+| top path is a gold path: Qwen3-1.7B | 44.2% | 41.4% |
+| Hits@1, reranker selects | 79.6 | 72.4 |
+| Hits@1, Qwen3-1.7B selects | 57.9 | 54.5 |
+| Hits@1, mixture (weight 0.25 on the model) | 80.0 | 72.9 |
+
+The model, 77 times the size of the reranker, picks a gold path for 41% of the
+test questions against the reranker's 65%, and answers 18 points fewer of them:
+the reranker is right on 383 questions where the model is wrong, the model on 90
+where the reranker is wrong (p = 5×10⁻⁴⁴). Mixed in with the weight the
+development set picks, it adds half a point, which is not significant (35 fixed,
+26 broken, p = 0.31). The reranker's 72.4 is below its 75.7 in section 3
+because all three selectors here see only the ten-path shortlist and no BART
+prior. On the half graph (the system of section 3, γ = 0.01) the picture is the
+same: the reranker answers 56.2, the model 42.1 (311 questions against 80,
+p = 3×10⁻³³), and the development set gives the model zero weight in the
+mixture. On this task, 2,800 training questions and a 22M-parameter cross-encoder
+beat a general model that has never seen Freebase relation names.
+
+## 7. Position against the literature
 
 Same benchmark, same topic-entity setting (oracle entity linking), strict
 Hits@1, no large language model. Numbers are quoted from the papers; see
@@ -202,18 +411,19 @@ Hits@1, no large language model. Numbers are quoted from the papers; see
 | GFC | 76.8 | 59.5 |
 | UniKGQA | 77.2 | – |
 | CBR-iKB (arXiv) | 78.3 | – |
-| **this work** | **77.8** | **58.4** |
+| **this work** | **77.8** | **62.4** |
 
 On the full graph the system is in the band of the strongest non-LLM methods
 (76.4–78.3). It uses a 22M-parameter reranker trained in 9 minutes on a laptop
-CPU, on top of BeamQA's released paths and embeddings. On the half graph it is
-level with LSRL and GFC, with the caveat that half-graph splits differ between
-papers: this one is BeamQA's. LLM-based systems reach 80–92 on the full graph.
-Under graph incompleteness they drop sharply (ChatKBQA 78.1 → 49.5 with 40% of
-the crucial triples removed), which keeps incomplete graphs the setting where
-methods like this one are competitive.
+CPU, on top of BeamQA's released paths and embeddings. On the half graph, rule
+completion puts it 3 points above the best published number (GFC 59.5), with the
+caveat that half-graph splits differ between papers: this one is BeamQA's, and
+section 5 shows how much the way triples are removed can matter. LLM-based
+systems reach 80–92 on the full graph. Under graph incompleteness they drop
+sharply (ChatKBQA 78.1 → 49.5 with 40% of the crucial triples removed), which
+keeps incomplete graphs the setting where methods like this one are competitive.
 
-## 5. Limitations
+## 8. Limitations
 
 - **Entity linking is given.** Like BeamQA and the papers in the table, the topic
   entity comes from the dataset.
@@ -224,38 +434,64 @@ methods like this one are competitive.
 - **WebQSP's labels are imperfect.** An audit found about half of the answers
   fully correct. Hits@1 against them understates every system by an unknown and
   possibly uneven amount.
-- **One half-graph split.** The decomposition by intact and cut paths would make
-  splits comparable, but other papers' splits are not available to check.
+- **One split per setting.** The WebQSP half graph is BeamQA's; MetaQA uses one
+  random split of each kind and samples of 1,000 test questions per hop rather
+  than the full test sets.
+- **Completion needs redundancy.** Mined rules recover removed edges only when a
+  trace of them survives. With MetaQA's facts removed in both directions they add
+  nothing, and 670 of the removed WebQSP gold edges leave no trace.
 - **Late fusion is tuned on the test set by cross-validation**, as in the
-  report. The reranker's own settings (T, β, k, γ) come from the development set.
+  report. Every other setting (T, β, k, γ, γ_rule, the rule configuration, the
+  mixture weight) comes from the development set.
 
-## 6. Next steps
+## 9. Next steps
 
-1. **Recover cut paths.** The 558 questions whose gold path was cut are now the
-   largest error class on the half graph, and the reranker does not touch them.
-   Two directions: candidates from relation statistics rather than the observed
-   neighbourhood (XoG reports that this keeps relation recall at 78% under 40%
-   deletion, against 35% for neighbours only), and ComplEx retrained on the
-   half graph with the reranker's paths as queries.
+1. **Edges with no trace.** 381 cut WebQSP questions remain unanswered, most of
+   them through edges no rule can infer. Link prediction trained for the
+   question's relation path rather than single triples, or retrieval from text,
+   are the candidates.
 2. **Constraint handling** for the 133 ambiguous questions: a second
    cross-encoder over (question, path, candidate answer and its dated facts).
 3. **A typed degradation benchmark.** Report incomplete-graph accuracy split by
-   intact and cut questions, as in section 1, so that results on different splits
-   can be compared.
+   intact and cut questions, and state whether both directions of a fact are
+   removed together, so that results on different splits can be compared.
+4. **A larger language model**, or a small one fine-tuned on the training paths,
+   as a selector over the same shortlist.
 
 ## Reproduce
 
 With the data and graph artifacts from [docs/DATA.md](../docs/DATA.md):
 
 ```sh
+# sections 1-3
 python scripts/analyze_errors.py --kg artifacts/kg.pt --out results/analysis/full.json
 python scripts/train_reranker.py --kg artifacts/kg.pt --out artifacts/reranker        # ~9 min, 4 threads
 python scripts/predict_paths.py --kg artifacts/kg.pt --keep 10 --prefix bart10       # BART top paths
 python scripts/rerank_paths.py --kg artifacts/kg.pt --tag full                       # ~6 min
 python scripts/evaluate_reranker.py --kg artifacts/kg.pt --tag full --out results/reranker/full
+
+# section 4 (half graph)
+python scripts/analyze_cut.py --full artifacts/kg.pt --half artifacts/kg_half.pt --out results/analysis/cut.json
+python scripts/evaluate_completion.py --kg artifacts/kg_half.pt --out results/completion/oracle_half.json
+python scripts/evaluate_reranker.py --kg artifacts/kg_half.pt --tag half --rules 1 --typed \
+    --cut results/analysis/cut.json --out results/completion/half_rules1_typed
+
+# section 5 (MetaQA, data in metaqa/)
+python scripts/metaqa_prepare.py --data metaqa --out artifacts/metaqa         # ComplEx on full, half, half_edges
+python scripts/metaqa_run.py --data metaqa --kg-dir artifacts/metaqa --reranker artifacts/metaqa_reranker \
+    --out results/metaqa                                                     # add --device mps on Apple silicon
+
+# section 6 (needs a GPU or Apple silicon for reasonable speed)
+for split in dev test; do
+  python scripts/llm_select_paths.py --candidates results/paths/candidates_full_$split.jsonl --split $split \
+      --device mps --dtype float16 --out results/llm/qwen3_full_$split.jsonl
+done
+python scripts/evaluate_llm.py --kg artifacts/kg.pt --tag full --llm results/llm/qwen3_full --out results/llm/full.json
+
 python scripts/plot_research.py
 ```
 
-Repeat the last three with `--kg artifacts/kg_half.pt --tag half` for the half
-graph. The candidate files with reranker scores are in `results/paths/`, so the
-evaluation runs without the reranker checkpoint.
+Repeat the section 1-3 commands with `--kg artifacts/kg_half.pt --tag half` for
+the half graph. The candidate files with reranker scores are in `results/paths/`,
+the language model's choices in `results/llm/`, and every result file in
+`results/`, so the evaluations run without the model checkpoints.

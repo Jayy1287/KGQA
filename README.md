@@ -60,28 +60,46 @@ without ComplEx link prediction (Hits@1):
 - **The hybrid does not gain more on the incomplete graph** (+0.7, p = 0.21): both branches depend on
   the same missing edges.
 
-### Follow-up research: a path reranker
+### Follow-up research
 
-[research/RESEARCH.md](research/RESEARCH.md) continues the project. Its oracle analysis shows that
+[research/RESEARCH.md](research/RESEARCH.md) continues the project; a short paper draft is in
+[research/paper/main.pdf](research/paper/main.pdf). Its oracle analysis shows that
 path selection costs about 16 points on the full graph: with the annotated paths the same executor
 reaches 86.6. On the half graph, the questions whose path survives the deletion score as they do on
 the full graph, and the whole drop comes from the third whose path was cut.
 
-A 22M-parameter cross-encoder now ranks every 1- and 2-hop path around the topic entity, together with
-the generators' proposals. It is trained on annotated paths and on other paths that lead to the same
-answers. Answers reached through predicted edges are discounted by a factor chosen on the development
-set. Hits@1:
+**A path reranker.** A 22M-parameter cross-encoder ranks every 1- and 2-hop path around the topic
+entity, together with the generators' proposals. It is trained on annotated paths and on other paths
+that lead to the same answers. Answers reached through predicted edges are discounted by a factor
+chosen on the development set.
 
-| | Full graph | Half graph |
+**Rule completion for cut paths.** Of the gold-path edges the half graph lost, many still have their
+reverse edge in the graph. Rules mined from the incomplete graph in seconds (390 one-hop rules such as
+place_of_birth(x, y) ← people_born_here(y, x)) let the executor follow those edges before it falls back
+on link prediction, which is now restricted to each relation's observed range. Cut questions answered
+rise from 102 to 177 of 558.
+
+| Hits@1 | Full graph | Half graph |
 |---|---|---|
 | Best system above | 74.6 | 55.4 |
 | Reranker alone | 75.7 | 56.7 |
-| **Reranker + BeamQA's paths + SPARQL** | **77.8** | **58.4** |
+| Reranker + BeamQA's paths + SPARQL | **77.8** | 58.4 |
+| + rule completion and typed link prediction | – | **62.4** |
+
+On the full graph the development set rejects completion, so the full-graph system stays as it was.
 
 ![Hits@1 of the reranker systems](research/figures/systems.png)
 
-That is level with the strongest published systems that use no large language model
-(UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3 on the full graph; LSRL 58.8, GFC 59.5 on the half graph).
+That is level with the strongest published systems that use no large language model on the full
+graph (UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3), and above them on the half graph (LSRL 58.8, GFC 59.5).
+
+- **MetaQA.** The same pipeline reaches 98.5 on the full MetaQA graph. On two half graphs with the same
+  deletion rate it shows when completion can work: with directed edges removed independently, rules add
+  6.1 points (70.3 → 76.4); with whole facts removed there is nothing left to infer from, and they add
+  nothing.
+- **A small language model.** Qwen3-1.7B, asked zero-shot to choose among the reranker's ten best paths,
+  answers 54.5 against the reranker's 72.4 on the same shortlist, and mixing the two does not help
+  significantly.
 
 ## How it works
 
@@ -105,6 +123,9 @@ flowchart TD
 | [`kgqa/sparql.py`](kgqa/sparql.py) | Relation paths from SPARQL | §4.6 |
 | [`kgqa/cross_attention.py`](kgqa/cross_attention.py) | Relation selection | §4.8 |
 | [`kgqa/losses.py`](kgqa/losses.py) | Contrastive and triplet losses | §4.9 |
+| [`kgqa/candidates.py`](kgqa/candidates.py), [`reranker.py`](kgqa/reranker.py) | Candidate paths and the cross-encoder reranker | [research](research/RESEARCH.md) §2 |
+| [`kgqa/completion.py`](kgqa/completion.py) | Rules mined from the graph, edge completion | [research](research/RESEARCH.md) §4 |
+| [`kgqa/metaqa.py`](kgqa/metaqa.py) | MetaQA graphs, ComplEx training | [research](research/RESEARCH.md) §5 |
 
 ## Run it
 

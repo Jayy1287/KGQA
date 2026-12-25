@@ -30,6 +30,16 @@ mismatched pair silently scrambles every link prediction. `prepare_data.py` pick
 sizes match the checkpoint and stops if there is none. The raw data and artifacts can live on an
 external drive: pass `--data`, `--out` and `--kg` paths.
 
+### MetaQA (research section 5)
+
+Get MetaQA from the [official release](https://github.com/yuyuz/MetaQA) (Zhang et al., AAAI 2018) and
+unpack it so that `metaqa/kb/kb.txt` and `metaqa/{1,2,3}-hop/vanilla/qa_{train,dev,test}.txt` exist.
+Then build the three graphs and their ComplEx embeddings (a few minutes on four CPU threads, 60 MB):
+
+```sh
+python scripts/metaqa_prepare.py --data metaqa --out artifacts/metaqa
+```
+
 ## Models
 
 | Model | Size | Produced by |
@@ -37,10 +47,14 @@ external drive: pass `--data`, `--out` and `--kg` paths.
 | BART-base path generator | 560 MB | `scripts/train_path_generator.py` |
 | M2M100-418M Text2SPARQL | 1.9 GB | fine-tuned following [LMs4Text2SPARQL](https://github.com/AKSW/LMs4Text2SPARQL) |
 | MiniLM-L6 path reranker | 90 MB | `scripts/train_reranker.py` (about 9 minutes on four CPU threads) |
+| MiniLM-L6 path reranker for MetaQA | 90 MB | `scripts/metaqa_run.py`, on its first run |
+| Qwen3-1.7B (zero-shot, not trained) | 3.4 GB | downloaded from Hugging Face by `scripts/llm_select_paths.py` |
 
 The relation paths both models predict for the test set are in `results/paths/`, so
 `scripts/evaluate.py` runs without either checkpoint. So are the reranker's scored candidates
-(`candidates_*.jsonl`), so `scripts/evaluate_reranker.py` runs without the reranker.
+(`candidates_*.jsonl`), so `scripts/evaluate_reranker.py` runs without the reranker, and the language
+model's choices (`results/llm/`), so `scripts/evaluate_llm.py` runs without it. Rules are mined from the
+graph artifact when an evaluation starts (seconds), so they need no file of their own.
 
 ## Sources and terms
 
@@ -50,6 +64,8 @@ The relation paths both models predict for the test set are in `results/paths/`,
 | Graph, embeddings and path predictions | [BeamQA](https://github.com/colab-nyuad/BeamQA), Atif et al., SIGIR 2023 |
 | Text2SPARQL training recipe | [LMs4Text2SPARQL](https://github.com/AKSW/LMs4Text2SPARQL), Brei et al., 2024 |
 | Freebase | Bollacker et al., SIGMOD 2008 |
+| MetaQA | [yuyuz/MetaQA](https://github.com/yuyuz/MetaQA), Zhang et al., AAAI 2018 |
+| Qwen3-1.7B | [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), Apache 2.0 |
 
 These resources belong to their authors. Download them from the original sources and follow
 their terms; they are not redistributed here.
