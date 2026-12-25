@@ -60,6 +60,29 @@ without ComplEx link prediction (Hits@1):
 - **The hybrid does not gain more on the incomplete graph** (+0.7, p = 0.21): both branches depend on
   the same missing edges.
 
+### Follow-up research: a path reranker
+
+[research/RESEARCH.md](research/RESEARCH.md) continues the project. Its oracle analysis shows that
+path selection costs about 16 points on the full graph: with the annotated paths the same executor
+reaches 86.6. On the half graph, the questions whose path survives the deletion score as they do on
+the full graph, and the whole drop comes from the third whose path was cut.
+
+A 22M-parameter cross-encoder now ranks every 1- and 2-hop path around the topic entity, together with
+the generators' proposals. It is trained on annotated paths and on other paths that lead to the same
+answers. Answers reached through predicted edges are discounted by a factor chosen on the development
+set. Hits@1:
+
+| | Full graph | Half graph |
+|---|---|---|
+| Best system above | 74.6 | 55.4 |
+| Reranker alone | 75.7 | 56.7 |
+| **Reranker + BeamQA's paths + SPARQL** | **77.8** | **58.4** |
+
+![Hits@1 of the reranker systems](research/figures/systems.png)
+
+That is level with the strongest published systems that use no large language model
+(UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3 on the full graph; LSRL 58.8, GFC 59.5 on the half graph).
+
 ## How it works
 
 ```mermaid

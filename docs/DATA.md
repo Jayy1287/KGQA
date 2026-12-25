@@ -36,9 +36,11 @@ external drive: pass `--data`, `--out` and `--kg` paths.
 |---|---|---|
 | BART-base path generator | 560 MB | `scripts/train_path_generator.py` |
 | M2M100-418M Text2SPARQL | 1.9 GB | fine-tuned following [LMs4Text2SPARQL](https://github.com/AKSW/LMs4Text2SPARQL) |
+| MiniLM-L6 path reranker | 90 MB | `scripts/train_reranker.py` (about 9 minutes on four CPU threads) |
 
 The relation paths both models predict for the test set are in `results/paths/`, so
-`scripts/evaluate.py` runs without either checkpoint.
+`scripts/evaluate.py` runs without either checkpoint. So are the reranker's scored candidates
+(`candidates_*.jsonl`), so `scripts/evaluate_reranker.py` runs without the reranker.
 
 ## Sources and terms
 
