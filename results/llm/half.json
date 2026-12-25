@@ -1,0 +1,74 @@
+{
+ "graph": "kg_half.pt",
+ "gamma": 0.01,
+ "path_accuracy": {
+  "dev": {
+   "gold_in_shortlist": 0.9123,
+   "reranker_top1_is_gold": 0.6351,
+   "llm_top1_is_gold": 0.4316
+  },
+  "test": {
+   "gold_in_shortlist": 0.9372,
+   "reranker_top1_is_gold": 0.6473,
+   "llm_top1_is_gold": 0.4076
+  }
+ },
+ "chosen": {
+  "reranker": {
+   "temperature": 1.0,
+   "lambda": 0.0,
+   "paths": 5,
+   "dev_hits@1": 0.5965
+  },
+  "llm": {
+   "temperature": 1.0,
+   "lambda": 1.0,
+   "paths": 5,
+   "dev_hits@1": 0.4175
+  },
+  "mixture": {
+   "temperature": 1.0,
+   "lambda": 0.0,
+   "paths": 5,
+   "dev_hits@1": 0.5965
+  }
+ },
+ "systems": {
+  "reranker": {
+   "hits@1": 0.5619,
+   "ci95": [
+    0.5381,
+    0.5869
+   ],
+   "hits@3": 0.6705
+  },
+  "llm": {
+   "hits@1": 0.421,
+   "ci95": [
+    0.3972,
+    0.4442
+   ],
+   "hits@3": 0.6303
+  },
+  "mixture": {
+   "hits@1": 0.5619,
+   "ci95": [
+    0.5381,
+    0.5869
+   ],
+   "hits@3": 0.6705
+  }
+ },
+ "mcnemar": {
+  "reranker vs llm": {
+   "only_first": 311,
+   "only_second": 80,
+   "p": 2.95e-33
+  },
+  "reranker vs mixture": {
+   "only_first": 0,
+   "only_second": 0,
+   "p": 1.0
+  }
+ }
+}
