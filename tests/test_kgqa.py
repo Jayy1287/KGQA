@@ -233,3 +233,26 @@ def test_enumerate_paths_with_rules_adds_inferred_first_hops():
     kg = inverse_kg()
     assert ("directed_by",) not in enumerate_paths(kg, 16)
     assert ("directed_by",) in enumerate_paths(kg, 16, completer=RuleCompleter(kg, min_support=3))
+
+
+def test_metaqa_index_adds_inverses_and_half_splits():
+    from kgqa.metaqa import INVERSE, half_edges, half_kb, index, verbalise
+
+    facts = [(f"film{i}", "directed_by", f"person{i % 7}") for i in range(400)]
+    entities, relations, triples = index(facts)
+    assert relations == ["directed_by", "directed_by" + INVERSE]
+    assert len(triples) == 2 * len(facts)
+
+    kept = half_kb(facts, seed=0)
+    assert 150 < len(kept) < 250
+    _, _, t = index(kept, entities)
+    assert len(t) == 2 * len(kept)  # a kept fact keeps both directions
+
+    edges = half_edges(facts, seed=0)
+    _, _, t = index(edges, entities)
+    assert len(t) == len(edges)  # one triple per kept direction
+    forward = {(s, o) for s, _, o, f in edges if f}
+    backward = {(s, o) for s, _, o, f in edges if not f}
+    assert forward - backward and backward - forward  # directions are dropped independently
+
+    assert verbalise(["directed_by" + INVERSE, "starred_actors"]) == "is directed by of , then starred actors"

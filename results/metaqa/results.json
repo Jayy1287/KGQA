@@ -1,0 +1,439 @@
+{
+ "sample": {
+  "train": 1500,
+  "dev": 300,
+  "test": 1000
+ },
+ "graphs": {
+  "full": {
+   "status": {
+    "intact": 2996,
+    "cut": 0,
+    "unreachable": 4
+   },
+   "modes": {
+    "link_prediction": {
+     "chosen": {
+      "temperature": 0.25,
+      "paths": 1,
+      "gamma": 1.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.9922,
+     "test": {
+      "hits@1": 0.9853,
+      "ci95": [
+       0.9807,
+       0.9893
+      ],
+      "hits@3": 0.9853
+     },
+     "by_hops": {
+      "1-hop": 0.962,
+      "2-hop": 0.999,
+      "3-hop": 0.995
+     },
+     "by_group": {
+      "intact": 2956,
+      "cut": 0
+     },
+     "oracle": {
+      "hits@1": 0.9877,
+      "by_group": {
+       "intact": 2963,
+       "cut": 0
+      }
+     }
+    },
+    "observed_only": {
+     "chosen": {
+      "temperature": 0.25,
+      "paths": 2,
+      "gamma": 0.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.9922,
+     "test": {
+      "hits@1": 0.9833,
+      "ci95": [
+       0.9787,
+       0.9877
+      ],
+      "hits@3": 0.9843
+     },
+     "by_hops": {
+      "1-hop": 0.963,
+      "2-hop": 0.999,
+      "3-hop": 0.988
+     },
+     "by_group": {
+      "intact": 2950,
+      "cut": 0
+     },
+     "oracle": {
+      "hits@1": 0.986,
+      "by_group": {
+       "intact": 2958,
+       "cut": 0
+      }
+     }
+    },
+    "discounted": {
+     "chosen": {
+      "temperature": 0.25,
+      "paths": 1,
+      "gamma": 0.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.9922,
+     "test": {
+      "hits@1": 0.9853,
+      "ci95": [
+       0.9807,
+       0.9893
+      ],
+      "hits@3": 0.9853
+     },
+     "by_hops": {
+      "1-hop": 0.962,
+      "2-hop": 0.999,
+      "3-hop": 0.995
+     },
+     "by_group": {
+      "intact": 2956,
+      "cut": 0
+     },
+     "oracle": {
+      "hits@1": 0.9877,
+      "by_group": {
+       "intact": 2963,
+       "cut": 0
+      }
+     }
+    }
+   },
+   "rules": 0
+  },
+  "half": {
+   "status": {
+    "intact": 1714,
+    "cut": 1282,
+    "unreachable": 4
+   },
+   "modes": {
+    "link_prediction": {
+     "chosen": {
+      "temperature": 2.0,
+      "paths": 5,
+      "gamma": 1.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.6111,
+     "test": {
+      "hits@1": 0.6213,
+      "ci95": [
+       0.604,
+       0.6387
+      ],
+      "hits@3": 0.6587
+     },
+     "by_hops": {
+      "1-hop": 0.682,
+      "2-hop": 0.528,
+      "3-hop": 0.654
+     },
+     "by_group": {
+      "intact": 1684,
+      "cut": 179
+     },
+     "oracle": {
+      "hits@1": 0.6333,
+      "by_group": {
+       "intact": 1706,
+       "cut": 194
+      }
+     }
+    },
+    "observed_only": {
+     "chosen": {
+      "temperature": 0.25,
+      "paths": 5,
+      "gamma": 0.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.5689,
+     "test": {
+      "hits@1": 0.5877,
+      "ci95": [
+       0.5697,
+       0.6053
+      ],
+      "hits@3": 0.593
+     },
+     "by_hops": {
+      "1-hop": 0.657,
+      "2-hop": 0.512,
+      "3-hop": 0.594
+     },
+     "by_group": {
+      "intact": 1686,
+      "cut": 76
+     },
+     "oracle": {
+      "hits@1": 0.5683,
+      "by_group": {
+       "intact": 1705,
+       "cut": 0
+      }
+     }
+    },
+    "discounted": {
+     "chosen": {
+      "temperature": 2.0,
+      "paths": 5,
+      "gamma": 0.01,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.6156,
+     "test": {
+      "hits@1": 0.6233,
+      "ci95": [
+       0.606,
+       0.6403
+      ],
+      "hits@3": 0.6587
+     },
+     "by_hops": {
+      "1-hop": 0.672,
+      "2-hop": 0.536,
+      "3-hop": 0.662
+     },
+     "by_group": {
+      "intact": 1692,
+      "cut": 177
+     },
+     "oracle": {
+      "hits@1": 0.6333,
+      "by_group": {
+       "intact": 1706,
+       "cut": 194
+      }
+     }
+    },
+    "rules_typed_discounted": {
+     "chosen": {
+      "temperature": 2.0,
+      "paths": 5,
+      "gamma": 0.1,
+      "gamma_rule": 0.03
+     },
+     "dev_hits@1": 0.6156,
+     "test": {
+      "hits@1": 0.6237,
+      "ci95": [
+       0.6057,
+       0.641
+      ],
+      "hits@3": 0.6603
+     },
+     "by_hops": {
+      "1-hop": 0.674,
+      "2-hop": 0.537,
+      "3-hop": 0.66
+     },
+     "by_group": {
+      "intact": 1689,
+      "cut": 182
+     },
+     "oracle": {
+      "hits@1": 0.6387,
+      "by_group": {
+       "intact": 1705,
+       "cut": 211
+      }
+     }
+    }
+   },
+   "rules": 34
+  },
+  "half_edges": {
+   "status": {
+    "intact": 1679,
+    "cut": 1317,
+    "unreachable": 4
+   },
+   "modes": {
+    "link_prediction": {
+     "chosen": {
+      "temperature": 0.5,
+      "paths": 2,
+      "gamma": 1.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.7011,
+     "test": {
+      "hits@1": 0.705,
+      "ci95": [
+       0.6887,
+       0.7203
+      ],
+      "hits@3": 0.7183
+     },
+     "by_hops": {
+      "1-hop": 0.71,
+      "2-hop": 0.626,
+      "3-hop": 0.779
+     },
+     "by_group": {
+      "intact": 1641,
+      "cut": 474
+     },
+     "oracle": {
+      "hits@1": 0.771,
+      "by_group": {
+       "intact": 1666,
+       "cut": 647
+      }
+     }
+    },
+    "observed_only": {
+     "chosen": {
+      "temperature": 0.25,
+      "paths": 5,
+      "gamma": 0.0,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.5833,
+     "test": {
+      "hits@1": 0.5777,
+      "ci95": [
+       0.5597,
+       0.595
+      ],
+      "hits@3": 0.5807
+     },
+     "by_hops": {
+      "1-hop": 0.634,
+      "2-hop": 0.514,
+      "3-hop": 0.585
+     },
+     "by_group": {
+      "intact": 1646,
+      "cut": 87
+     },
+     "oracle": {
+      "hits@1": 0.5553,
+      "by_group": {
+       "intact": 1666,
+       "cut": 0
+      }
+     }
+    },
+    "discounted": {
+     "chosen": {
+      "temperature": 0.5,
+      "paths": 2,
+      "gamma": 0.01,
+      "gamma_rule": 1.0
+     },
+     "dev_hits@1": 0.7011,
+     "test": {
+      "hits@1": 0.7033,
+      "ci95": [
+       0.6867,
+       0.719
+      ],
+      "hits@3": 0.7183
+     },
+     "by_hops": {
+      "1-hop": 0.708,
+      "2-hop": 0.626,
+      "3-hop": 0.776
+     },
+     "by_group": {
+      "intact": 1642,
+      "cut": 468
+     },
+     "oracle": {
+      "hits@1": 0.771,
+      "by_group": {
+       "intact": 1666,
+       "cut": 647
+      }
+     }
+    },
+    "rules_typed_discounted": {
+     "chosen": {
+      "temperature": 0.5,
+      "paths": 5,
+      "gamma": 0.0,
+      "gamma_rule": 0.03
+     },
+     "dev_hits@1": 0.7733,
+     "test": {
+      "hits@1": 0.7637,
+      "ci95": [
+       0.7483,
+       0.7797
+      ],
+      "hits@3": 0.79
+     },
+     "by_hops": {
+      "1-hop": 0.76,
+      "2-hop": 0.687,
+      "3-hop": 0.844
+     },
+     "by_group": {
+      "intact": 1653,
+      "cut": 638
+     },
+     "oracle": {
+      "hits@1": 0.8337,
+      "by_group": {
+       "intact": 1665,
+       "cut": 836
+      }
+     }
+    }
+   },
+   "rules": 35
+  }
+ },
+ "mcnemar": {
+  "full/link_prediction vs full/discounted": {
+   "only_first": 0,
+   "only_second": 0,
+   "p": 1.0
+  },
+  "half/link_prediction vs half/discounted": {
+   "only_first": 20,
+   "only_second": 26,
+   "p": 0.461
+  },
+  "half/discounted vs half/rules_typed_discounted": {
+   "only_first": 25,
+   "only_second": 26,
+   "p": 1.0
+  },
+  "half/link_prediction vs half/rules_typed_discounted": {
+   "only_first": 29,
+   "only_second": 36,
+   "p": 0.457
+  },
+  "half_edges/link_prediction vs half_edges/discounted": {
+   "only_first": 7,
+   "only_second": 2,
+   "p": 0.18
+  },
+  "half_edges/discounted vs half_edges/rules_typed_discounted": {
+   "only_first": 43,
+   "only_second": 224,
+   "p": 1.05e-30
+  },
+  "half_edges/link_prediction vs half_edges/rules_typed_discounted": {
+   "only_first": 49,
+   "only_second": 225,
+   "p": 4.03e-28
+  }
+ }
+}

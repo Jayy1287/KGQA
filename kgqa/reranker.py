@@ -18,15 +18,15 @@ class PathReranker:
     pick the gold one."""
 
     def __init__(self, model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2", device: str = "cpu",
-                 max_length: int = 64):
+                 max_length: int = 64, verbaliser: Callable[[Path], str] = verbalise):
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        self.device, self.max_length = device, max_length
+        self.device, self.max_length, self.verbalise = device, max_length, verbaliser
         self.tokenizer = AutoTokenizer.from_pretrained(model)
         self.model = AutoModelForSequenceClassification.from_pretrained(model, num_labels=1).to(device)
 
     def _logits(self, question: str, paths: Sequence[Path]) -> torch.Tensor:
-        batch = self.tokenizer([normalise(question)] * len(paths), [verbalise(p) for p in paths],
+        batch = self.tokenizer([normalise(question)] * len(paths), [self.verbalise(p) for p in paths],
                                padding=True, truncation=True, max_length=self.max_length,
                                return_tensors="pt").to(self.device)
         return self.model(**batch).logits.squeeze(-1)
