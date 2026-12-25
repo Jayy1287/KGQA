@@ -3,6 +3,9 @@
   "test_questions": 1639,
   "dev_questions": 285,
   "beam": 20,
+  "candidates": "full",
+  "rules": 0,
+  "typed": false,
   "path_accuracy": {
     "reranker": {
       "gold_in_top1": 0.6473,
@@ -185,10 +188,10 @@
         "hits@3": 0.6229
       },
       "reranker": {
-        "hits@1": 0.7572,
+        "hits@1": 0.7578,
         "ci95": [
-          0.7364,
-          0.7773
+          0.737,
+          0.7779
         ],
         "hits@3": 0.8499
       },
@@ -201,26 +204,26 @@
         "hits@3": 0.8017
       },
       "reranker_beamqa": {
-        "hits@1": 0.7749,
+        "hits@1": 0.7755,
         "ci95": [
-          0.7541,
+          0.7547,
           0.7944
         ],
         "hits@3": 0.8585
       },
       "reranker_sparql": {
-        "hits@1": 0.7639,
+        "hits@1": 0.7645,
         "ci95": [
           0.7425,
-          0.7828
+          0.7834
         ],
         "hits@3": 0.853
       },
       "reranker_beamqa_sparql": {
-        "hits@1": 0.7779,
+        "hits@1": 0.7804,
         "ci95": [
-          0.7572,
-          0.7968
+          0.7596,
+          0.7993
         ],
         "hits@3": 0.8585
       }
@@ -288,34 +291,34 @@
       "p": 6.88e-09
     },
     "discounted: beamqa vs reranker": {
-      "only_first": 74,
+      "only_first": 73,
       "only_second": 98,
-      "p": 0.0792
+      "p": 0.0661
     },
     "discounted: hybrid_beamqa_sparql vs reranker": {
-      "only_first": 76,
+      "only_first": 75,
       "only_second": 94,
-      "p": 0.192
+      "p": 0.166
     },
     "discounted: beamqa vs reranker_beamqa": {
-      "only_first": 31,
+      "only_first": 30,
       "only_second": 84,
-      "p": 8.03e-07
+      "p": 4.25e-07
     },
     "discounted: hybrid_beamqa_sparql vs reranker_beamqa": {
-      "only_first": 34,
+      "only_first": 33,
       "only_second": 81,
-      "p": 1.38e-05
+      "p": 8e-06
     },
     "discounted: beamqa vs reranker_beamqa_sparql": {
       "only_first": 27,
-      "only_second": 85,
-      "p": 3.58e-08
+      "only_second": 89,
+      "p": 6.44e-09
     },
     "discounted: hybrid_beamqa_sparql vs reranker_beamqa_sparql": {
       "only_first": 21,
-      "only_second": 73,
-      "p": 6.65e-08
+      "only_second": 77,
+      "p": 1.09e-08
     },
     "beamqa: link_prediction vs observed_only": {
       "only_first": 3,
@@ -343,9 +346,9 @@
       "p": 3.26e-09
     },
     "reranker_beamqa_sparql: link_prediction vs discounted": {
-      "only_first": 7,
-      "only_second": 45,
-      "p": 6.97e-08
+      "only_first": 6,
+      "only_second": 48,
+      "p": 3.26e-09
     }
   },
   "fusion": {
@@ -433,11 +436,12 @@
       ],
       "reranker_beamqa_sparql": [
         "w1=0.3 w2=0.1",
-        "w1=0.4 w2=0.1",
+        "w1=0.3 w2=0.1",
         "w1=0.3 w2=0.1",
         "w1=0.3 w2=0.1",
         "w1=0.3 w2=0.1"
       ]
     }
-  }
+  },
+  "by_group": {}
 }

@@ -256,3 +256,35 @@ def test_metaqa_index_adds_inverses_and_half_splits():
     assert forward - backward and backward - forward  # directions are dropped independently
 
     assert verbalise(["directed_by" + INVERSE, "starred_actors"]) == "is directed by of , then starred actors"
+
+
+def _script(name):
+    import importlib
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    return importlib.import_module(name)
+
+
+def test_incomplete_graph_drops_every_edge_between_a_pair_and_ignores_embeddings():
+    ikg = _script("evaluate_ikg")
+    # inception-directed_by-nolan and nolan-directed-inception link the same pair; nolan-born_in-london stays
+    kg = one_hot_kg([(0, 0, 1), (1, 3, 0), (1, 1, 2)], [(0, 0, 1, 12.0)])
+    reduced, removed = ikg.incomplete(kg, {(0, 1), (1, 0)})
+    assert removed == 2
+    assert reduced.tails(0, 0) == [] and reduced.tails(1, 3) == [] and reduced.tails(1, 1) == [2]
+    assert kg.tails(0, 0) == [1]  # the full graph is untouched
+    assert float(reduced.tail_probabilities([0], [0]).abs().sum()) == 0.0
+    ranked = BeamExecutor(reduced, beam=3, predict_missing=False).run([(0, ["directed_by"])])[0]
+    assert ranked == []
+
+
+def test_llm_answers_are_parsed_and_matched_by_name():
+    llm = _script("llm_answer")
+    scoring = _script("evaluate_llm_answers")
+    assert llm.parse("1. The Beatles\n- Paul McCartney.\nthe beatles\n") == ["The Beatles", "Paul McCartney"]
+    assert llm.parse("<think>hmm</think>\nLondon") == ["London"]
+    assert scoring.exact("the Beatles", ["The Beatles"]) and not scoring.exact("Beatles band", ["The Beatles"])
+    assert scoring.lenient("Jamaican English language", ["Jamaican English"])
+    assert not scoring.lenient("Englishman", ["English"])  # whole words only
+    assert scoring.exact("Pelé", ["Pele"])

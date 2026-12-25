@@ -19,6 +19,10 @@ With --rules, edges inferred by rules mined from the graph (kgqa/completion.py)
 are followed as well, in every mode; answers that need one are discounted by
 their own factor, gamma_rule, also chosen on the development questions. With
 --typed, link prediction is restricted to each relation's observed range.
+
+With --predictions FILE, the full system's (reranker + BeamQA + SPARQL, discounted) ten best answers
+for each test question are written as JSON lines, with the reranker's best paths and the entities
+each reaches over observed edges: the context the LLM baselines read (scripts/llm_answer.py).
 """
 import argparse
 import itertools
@@ -34,12 +38,14 @@ from evaluate import WEIGHTS, Evaluator, fuse, summary  # noqa: E402
 
 from collections import defaultdict  # noqa: E402
 
+from kgqa.candidates import reach  # noqa: E402
 from kgqa.data import (ScoredPath, load_beamqa_paths, load_gold_paths, load_paths, load_test,  # noqa: E402
                        load_train, normalise)
 from kgqa.completion import build_completer, rule_count  # noqa: E402
 from kgqa.executor import INFERRED, PREDICTED  # noqa: E402
 from kgqa.kg import KnowledgeGraph  # noqa: E402
 from kgqa.metrics import mcnemar, mean  # noqa: E402
+from kgqa.scoring import rank_answers  # noqa: E402
 
 TEMPERATURES = (0.25, 0.5, 1.0, 2.0)
 PRIORS = (0.0, 0.25, 0.5, 0.75)
@@ -89,14 +95,14 @@ def cross_validate(ev, questions, candidates, folds=5, seed=0):
     scored = {name: (ev.correct(questions, e, 1), ev.correct(questions, e, 3)) for name, e in candidates.items()}
     order = list(range(len(questions)))
     random.Random(seed).shuffle(order)
-    h1, h3, chosen = [False] * len(order), [False] * len(order), []
+    h1, h3, chosen, used = [False] * len(order), [False] * len(order), [], [None] * len(order)
     for f in range(folds):
         held_out = set(order[f::folds])
         best = max(scored, key=lambda n: sum(scored[n][0][i] for i in order if i not in held_out))
         chosen.append(best)
         for i in held_out:
-            h1[i], h3[i] = scored[best][0][i], scored[best][1][i]
-    return h1, h3, chosen
+            h1[i], h3[i], used[i] = scored[best][0][i], scored[best][1][i], best
+    return h1, h3, chosen, used
 
 
 def main():
@@ -111,6 +117,9 @@ def main():
                    help="also follow edges inferred by mined one-hop (1) or one- and two-hop (2) rules")
     p.add_argument("--typed", action="store_true", help="restrict link prediction to observed ranges")
     p.add_argument("--cut", type=Path, help="results/analysis/cut.json: also report intact and cut questions")
+    p.add_argument("--predictions", type=Path, help="write the full system's answers and the LLM context here")
+    p.add_argument("--context-paths", type=int, default=5)
+    p.add_argument("--context-answers", type=int, default=10)
     args = p.parse_args()
     start = time.time()
 
@@ -198,9 +207,11 @@ def main():
         }
         fusion[mode] = {}
         for name, pool in pools.items():
-            h1, h3, picks = cross_validate(ev, test, pool)
+            h1, h3, picks, used = cross_validate(ev, test, pool)
             runs[name] = (h1, h3)
             fusion[mode][name] = picks
+            if args.predictions and mode == "discounted" and name == "reranker_beamqa_sparql":
+                answers = [[kg.entities[x] for x in rank_answers(pool[u][i])[:10]] for i, u in enumerate(used)]
         systems[mode] = {name: summary(*v) for name, v in runs.items()}
         per_question[mode] = {name: [int(x) for x in v[0]] for name, v in runs.items()}
         log(f"{mode}: " + ", ".join(f"{n} {s['hits@1']:.3f}" for n, s in systems[mode].items()))
@@ -225,6 +236,17 @@ def main():
             by_group[mode] = {name: {g: sum(x for x, s in zip(v, status) if s == g)
                                      for g in ("intact", "cut", "unreachable")} for name, v in runs.items()}
         log("discounted, by group: " + json.dumps(by_group["discounted"]))
+
+    if args.predictions:
+        args.predictions.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.predictions, "w", encoding="utf-8") as out:
+            for q, ranked, row in zip(test, answers, cand["test"]):
+                head, context = kg.entity_id.get(q.topic), []
+                for path in [tuple(r[0]) for r in sorted(row, key=lambda r: -r[1])[:args.context_paths]]:
+                    found = sorted(kg.entities[x] for x in reach(kg, head, path)) if head is not None else []
+                    context.append([list(path), found[:args.context_answers], len(found)])
+                out.write(json.dumps({"answers": ranked, "context": context}) + "\n")
+        log(f"wrote {args.predictions}")
 
     args.out.mkdir(parents=True, exist_ok=True)
     meta = {"graph": args.kg.name, "test_questions": len(test), "dev_questions": len(dev), "beam": args.beam,
