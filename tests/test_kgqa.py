@@ -159,17 +159,6 @@ def test_merge_candidates_keeps_proposals_missing_from_the_graph():
     assert priors["0"] == {("directed_by", "born_in"): 0.7} and priors["1"] == {}
 
 
-def test_fallback_predicts_only_where_no_edge_is_observed():
-    believed = [(1, 1, 2, 12.0), (0, 0, 4, 12.0)]  # link prediction also believes inception-directed_by-tenet
-    kg = one_hot_kg([(0, 0, 1)], believed)
-    full = BeamExecutor(kg, beam=3).run([(0, ["directed_by"])])[0]
-    fallback = BeamExecutor(kg, beam=3, predict_missing="fallback").run([(0, ["directed_by"])])[0]
-    assert {ENTITIES[c.entity] for c in full} >= {"nolan", "tenet"}
-    assert [ENTITIES[c.entity] for c in fallback] == ["nolan"]
-    bridged = BeamExecutor(kg, beam=3, predict_missing="fallback").run([(0, ["directed_by", "born_in"])])[0]
-    assert ENTITIES[bridged[0].entity] == "london"
-
-
 def test_reranker_learns_to_prefer_the_gold_path():
     pytest.importorskip("transformers")
     from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
@@ -194,3 +183,11 @@ def test_reranker_learns_to_prefer_the_gold_path():
     reranker.fit(groups, epochs=8, negatives=1, questions_per_step=4, lr=3e-3, log=lambda m: None)
     a, b = reranker.score("who directed it", [gold, other])
     assert a > b
+
+
+def test_reach_follows_observed_edges_only():
+    from kgqa.candidates import reach
+
+    kg = one_hot_kg([(0, 0, 1), (1, 1, 2)], [(1, 1, 3, 12.0)])
+    assert reach(kg, 0, ("directed_by", "born_in")) == {2}
+    assert reach(kg, 0, ("born_in",)) == set()

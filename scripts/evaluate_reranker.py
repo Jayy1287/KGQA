@@ -9,10 +9,11 @@ separately with and without link prediction. On the test set the reranked paths
 are then combined with BeamQA's and SPARQL's paths by late fusion, the weights
 chosen by 5-fold cross-validation as in evaluate.py.
 
-Every system runs in four modes: with link prediction, on observed edges only,
-with a per-hop fallback (link prediction only for an entity and relation with
-no observed edge) and with an observed-first gate (each path source answers from
-observed edges when they yield an answer, and with link prediction otherwise).
+Every system runs in three modes: with link prediction, on observed edges only,
+and discounted, where an answer reached through a predicted edge has its score
+multiplied by gamma (chosen on the development questions with T, beta and k).
+gamma = 1 is plain link prediction; a small gamma answers from observed edges
+whenever they give an answer and falls back on link prediction otherwise.
 """
 import argparse
 import itertools
@@ -33,10 +34,11 @@ from kgqa.data import (ScoredPath, load_beamqa_paths, load_gold_paths, load_path
 from kgqa.kg import KnowledgeGraph  # noqa: E402
 from kgqa.metrics import mcnemar, mean  # noqa: E402
 
-TEMPERATURES = (0.5, 1.0, 2.0, 4.0)
+TEMPERATURES = (0.25, 0.5, 1.0, 2.0)
 PRIORS = (0.0, 0.25, 0.5, 0.75)
-KEEP = (1, 2, 3, 5)
-MODES = ("link_prediction", "observed_only", "fallback", "observed_first")
+KEEP = (1, 3, 5, 8)
+GAMMAS = (0.0, 0.01, 0.1, 0.3, 1.0)
+MODES = ("link_prediction", "observed_only", "discounted")
 
 
 def load_candidates(path):
@@ -66,9 +68,10 @@ def select(rows, temperature, prior, keep):
     return out
 
 
-def gate(observed, linked):
-    """Observed-first: keep the observed-edge evidence unless it is empty."""
-    return [o if o else x for o, x in zip(observed, linked)]
+def discount(evidence, gamma):
+    """Scale the answers reached through a predicted edge (entity score below 1) by gamma."""
+    return [[e if e.entity_score >= 1.0 else e._replace(entity_score=gamma * e.entity_score) for e in x]
+            for x in evidence]
 
 
 def cross_validate(ev, questions, candidates, folds=5, seed=0):
@@ -123,43 +126,48 @@ def main():
     log(f"path accuracy: {path_accuracy}")
 
     kg = KnowledgeGraph.load(args.kg)
-    modes = {"link_prediction": Evaluator(kg, args.beam, True), "observed_only": Evaluator(kg, args.beam, False),
-             "fallback": Evaluator(kg, args.beam, "fallback")}
-    for mode in ("observed_only", "fallback"):
-        modes[mode].cache = modes["link_prediction"].cache
+    linked, observed = Evaluator(kg, args.beam, True), Evaluator(kg, args.beam, False)
+    observed.cache = linked.cache
     log("graph loaded")
 
     def no_similarity(question, path):
         return 0.0
 
-    def evidence(mode, questions, paths):
-        if mode == "observed_first":
-            return gate(evidence("observed_only", questions, paths), evidence("link_prediction", questions, paths))
-        return modes[mode].evidence(questions, paths, no_similarity)
+    def evidence(mode, questions, paths, gamma=1.0):
+        if mode == "observed_only":
+            return observed.evidence(questions, paths, no_similarity)
+        return discount(linked.evidence(questions, paths, no_similarity), gamma)
 
-    ev = modes["link_prediction"]  # scoring does not depend on the mode
+    ev = linked  # scoring does not depend on the mode
 
-    # 1. choose temperature, BART prior and number of paths on the development questions
-    grid = list(itertools.product(TEMPERATURES, PRIORS, KEEP))
+    # 1. choose temperature, BART prior, number of paths (and gamma) on the development questions
+    scores = {mode: {} for mode in MODES}
+    for t, b, k in itertools.product(TEMPERATURES, PRIORS, KEEP):
+        paths = select(cand["dev"], t, b, k)
+        with_lp = evidence("link_prediction", dev, paths)
+        scores["link_prediction"][(t, b, k, 1.0)] = mean(ev.correct(dev, with_lp, 1))
+        scores["observed_only"][(t, b, k, 0.0)] = mean(ev.correct(dev, evidence("observed_only", dev, paths), 1))
+        for g in GAMMAS:
+            scores["discounted"][(t, b, k, g)] = mean(ev.correct(dev, discount(with_lp, g), 1))
     tuning, chosen = {}, {}
     for mode in MODES:
-        scores = {}
-        for t, b, k in grid:
-            scores[(t, b, k)] = mean(ev.correct(dev, evidence(mode, dev, select(cand["dev"], t, b, k)), 1))
-        best = max(grid, key=lambda c: (scores[c], -c[2]))
+        best = max(scores[mode], key=lambda c: (scores[mode][c], -c[2]))
         chosen[mode] = best
-        tuning[mode] = {"chosen": {"temperature": best[0], "bart_prior": best[1], "paths": best[2]},
-                        "dev_hits@1": round(scores[best], 4),
-                        "dev_hits@1_bart_only": round(mean(ev.correct(
-                            dev, evidence(mode, dev, select(cand["dev"], 1.0, 1.0, 3)), 1)), 4),
-                        "grid": {f"T={c[0]} beta={c[1]} k={c[2]}": round(v, 4) for c, v in scores.items()}}
-        log(f"{mode}: dev Hits@1 {scores[best]:.4f} with T={best[0]} beta={best[1]} k={best[2]}")
+        gamma = best[3] if mode == "discounted" else (1.0 if mode == "link_prediction" else 0.0)
+        bart_only = evidence(mode, dev, select(cand["dev"], 1.0, 1.0, 3), gamma)
+        tuning[mode] = {"chosen": {"temperature": best[0], "bart_prior": best[1], "paths": best[2], "gamma": best[3]},
+                        "dev_hits@1": round(scores[mode][best], 4),
+                        "dev_hits@1_bart_only": round(mean(ev.correct(dev, bart_only, 1)), 4),
+                        "grid": {f"T={c[0]} beta={c[1]} k={c[2]} gamma={c[3]}": round(v, 4)
+                                 for c, v in scores[mode].items()}}
+        log(f"{mode}: dev Hits@1 {scores[mode][best]:.4f} with T={best[0]} beta={best[1]} k={best[2]} gamma={best[3]}")
 
     # 2. test set: every system in every mode
     systems, per_question, fusion = {}, {}, {}
     for mode in MODES:
-        e = {name: evidence(mode, test, paths) for name, paths in sources.items()}
-        e["reranker"] = evidence(mode, test, select(cand["test"], *chosen[mode]))
+        t, b, k, gamma = chosen[mode]
+        e = {name: evidence(mode, test, paths, gamma) for name, paths in sources.items()}
+        e["reranker"] = evidence(mode, test, select(cand["test"], t, b, k), gamma)
         runs = {name: (ev.correct(test, x, 1), ev.correct(test, x, 3)) for name, x in e.items()}
         pools = {
             "hybrid_beamqa_sparql": {f"w={w}": fuse(e["beamqa"], e["sparql"], w) for w in WEIGHTS},
@@ -185,7 +193,7 @@ def main():
                 a, b, pv = mcnemar(runs[base], runs[name])
                 tests[f"{mode}: {base} vs {name}"] = {"only_first": a, "only_second": b, "p": float(f"{pv:.3g}")}
     for name in ("beamqa", "hybrid_beamqa_sparql", "reranker_beamqa_sparql"):
-        for mode in ("observed_only", "fallback", "observed_first"):
+        for mode in ("observed_only", "discounted"):
             a, b, pv = mcnemar(per_question["link_prediction"][name], per_question[mode][name])
             tests[f"{name}: link_prediction vs {mode}"] = {"only_first": a, "only_second": b,
                                                            "p": float(f"{pv:.3g}")}

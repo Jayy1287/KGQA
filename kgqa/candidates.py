@@ -46,3 +46,18 @@ def merge_candidates(grounded: Iterable[Path], proposed: Sequence[Sequence[Score
                 candidates.setdefault(p.relations)
                 priors[str(i)][p.relations] = max(p.score, priors[str(i)].get(p.relations, 0.0))
     return list(candidates), priors
+
+
+def reach(kg: KnowledgeGraph, head: int, path: Path, max_neighbours: int = 64) -> set:
+    """Entities reached from ``head`` along ``path`` over observed edges, with at most
+    ``max_neighbours`` intermediate entities expanded at each hop."""
+    frontier = [head]
+    for relation in path:
+        r = kg.relation_id.get(relation)
+        if r is None:
+            return set()
+        if len(frontier) > max_neighbours:
+            step = len(frontier) / max_neighbours
+            frontier = [frontier[int(i * step)] for i in range(max_neighbours)]
+        frontier = sorted({t for h in frontier for t in kg.tails(h, r)} - {head})
+    return set(frontier)
