@@ -1,0 +1,574 @@
+{
+  "graph": "kg_half.pt",
+  "test_questions": 1639,
+  "dev_questions": 285,
+  "beam": 20,
+  "candidates": "half_rules1",
+  "rules": 390,
+  "typed": true,
+  "path_accuracy": {
+    "reranker": {
+      "gold_in_top1": 0.6071,
+      "gold_in_top3": 0.8261,
+      "gold_in_top10": 0.9195
+    },
+    "beamqa": {
+      "gold_in_top1": 0.7553,
+      "gold_in_top3": 0.8755,
+      "gold_in_top10": 0.8755
+    },
+    "bart": {
+      "gold_in_top1": 0.7145,
+      "gold_in_top3": 0.8029,
+      "gold_in_top10": 0.8029
+    },
+    "sparql": {
+      "gold_in_top1": 0.6644,
+      "gold_in_top3": 0.6644,
+      "gold_in_top10": 0.6644
+    },
+    "stored_candidates_contain_gold": 0.9487
+  },
+  "systems": {
+    "link_prediction": {
+      "beamqa": {
+        "hits@1": 0.5918,
+        "ci95": [
+          0.5668,
+          0.6144
+        ],
+        "hits@3": 0.6431
+      },
+      "bart": {
+        "hits@1": 0.557,
+        "ci95": [
+          0.532,
+          0.5796
+        ],
+        "hits@3": 0.5961
+      },
+      "sparql": {
+        "hits@1": 0.5003,
+        "ci95": [
+          0.4765,
+          0.5247
+        ],
+        "hits@3": 0.5003
+      },
+      "reranker": {
+        "hits@1": 0.6065,
+        "ci95": [
+          0.5821,
+          0.6303
+        ],
+        "hits@3": 0.7023
+      },
+      "hybrid_beamqa_sparql": {
+        "hits@1": 0.5979,
+        "ci95": [
+          0.5735,
+          0.6205
+        ],
+        "hits@3": 0.6492
+      },
+      "reranker_beamqa": {
+        "hits@1": 0.6254,
+        "ci95": [
+          0.601,
+          0.6486
+        ],
+        "hits@3": 0.7065
+      },
+      "reranker_sparql": {
+        "hits@1": 0.6168,
+        "ci95": [
+          0.593,
+          0.6394
+        ],
+        "hits@3": 0.701
+      },
+      "reranker_beamqa_sparql": {
+        "hits@1": 0.6266,
+        "ci95": [
+          0.6016,
+          0.6498
+        ],
+        "hits@3": 0.7065
+      }
+    },
+    "observed_only": {
+      "beamqa": {
+        "hits@1": 0.5747,
+        "ci95": [
+          0.5497,
+          0.5985
+        ],
+        "hits@3": 0.6132
+      },
+      "bart": {
+        "hits@1": 0.5412,
+        "ci95": [
+          0.5174,
+          0.5644
+        ],
+        "hits@3": 0.5735
+      },
+      "sparql": {
+        "hits@1": 0.4808,
+        "ci95": [
+          0.4564,
+          0.5052
+        ],
+        "hits@3": 0.4808
+      },
+      "reranker": {
+        "hits@1": 0.5863,
+        "ci95": [
+          0.5613,
+          0.6113
+        ],
+        "hits@3": 0.6754
+      },
+      "hybrid_beamqa_sparql": {
+        "hits@1": 0.5766,
+        "ci95": [
+          0.5516,
+          0.5998
+        ],
+        "hits@3": 0.6174
+      },
+      "reranker_beamqa": {
+        "hits@1": 0.6205,
+        "ci95": [
+          0.5955,
+          0.6425
+        ],
+        "hits@3": 0.6943
+      },
+      "reranker_sparql": {
+        "hits@1": 0.6113,
+        "ci95": [
+          0.5863,
+          0.6339
+        ],
+        "hits@3": 0.6846
+      },
+      "reranker_beamqa_sparql": {
+        "hits@1": 0.6229,
+        "ci95": [
+          0.5979,
+          0.6455
+        ],
+        "hits@3": 0.6955
+      }
+    },
+    "discounted": {
+      "beamqa": {
+        "hits@1": 0.5894,
+        "ci95": [
+          0.5656,
+          0.6126
+        ],
+        "hits@3": 0.6431
+      },
+      "bart": {
+        "hits@1": 0.5497,
+        "ci95": [
+          0.5253,
+          0.5723
+        ],
+        "hits@3": 0.5961
+      },
+      "sparql": {
+        "hits@1": 0.5003,
+        "ci95": [
+          0.4765,
+          0.5247
+        ],
+        "hits@3": 0.5003
+      },
+      "reranker": {
+        "hits@1": 0.5876,
+        "ci95": [
+          0.5625,
+          0.612
+        ],
+        "hits@3": 0.684
+      },
+      "hybrid_beamqa_sparql": {
+        "hits@1": 0.5912,
+        "ci95": [
+          0.5668,
+          0.6144
+        ],
+        "hits@3": 0.648
+      },
+      "reranker_beamqa": {
+        "hits@1": 0.6205,
+        "ci95": [
+          0.5955,
+          0.6425
+        ],
+        "hits@3": 0.7023
+      },
+      "reranker_sparql": {
+        "hits@1": 0.612,
+        "ci95": [
+          0.5863,
+          0.6345
+        ],
+        "hits@3": 0.6943
+      },
+      "reranker_beamqa_sparql": {
+        "hits@1": 0.6229,
+        "ci95": [
+          0.5979,
+          0.6455
+        ],
+        "hits@3": 0.7041
+      }
+    }
+  },
+  "mcnemar": {
+    "link_prediction: beamqa vs reranker": {
+      "only_first": 70,
+      "only_second": 94,
+      "p": 0.0722
+    },
+    "link_prediction: hybrid_beamqa_sparql vs reranker": {
+      "only_first": 74,
+      "only_second": 88,
+      "p": 0.307
+    },
+    "link_prediction: beamqa vs reranker_beamqa": {
+      "only_first": 21,
+      "only_second": 76,
+      "p": 1.72e-08
+    },
+    "link_prediction: hybrid_beamqa_sparql vs reranker_beamqa": {
+      "only_first": 29,
+      "only_second": 74,
+      "p": 1.07e-05
+    },
+    "link_prediction: beamqa vs reranker_beamqa_sparql": {
+      "only_first": 22,
+      "only_second": 79,
+      "p": 1.01e-08
+    },
+    "link_prediction: hybrid_beamqa_sparql vs reranker_beamqa_sparql": {
+      "only_first": 19,
+      "only_second": 66,
+      "p": 3.04e-07
+    },
+    "observed_only: beamqa vs reranker": {
+      "only_first": 104,
+      "only_second": 123,
+      "p": 0.232
+    },
+    "observed_only: hybrid_beamqa_sparql vs reranker": {
+      "only_first": 107,
+      "only_second": 123,
+      "p": 0.323
+    },
+    "observed_only: beamqa vs reranker_beamqa": {
+      "only_first": 20,
+      "only_second": 95,
+      "p": 7.05e-13
+    },
+    "observed_only: hybrid_beamqa_sparql vs reranker_beamqa": {
+      "only_first": 27,
+      "only_second": 99,
+      "p": 7.47e-11
+    },
+    "observed_only: beamqa vs reranker_beamqa_sparql": {
+      "only_first": 20,
+      "only_second": 99,
+      "p": 9.2e-14
+    },
+    "observed_only: hybrid_beamqa_sparql vs reranker_beamqa_sparql": {
+      "only_first": 16,
+      "only_second": 92,
+      "p": 3.78e-14
+    },
+    "discounted: beamqa vs reranker": {
+      "only_first": 111,
+      "only_second": 108,
+      "p": 0.893
+    },
+    "discounted: hybrid_beamqa_sparql vs reranker": {
+      "only_first": 114,
+      "only_second": 108,
+      "p": 0.737
+    },
+    "discounted: beamqa vs reranker_beamqa": {
+      "only_first": 27,
+      "only_second": 78,
+      "p": 6.49e-07
+    },
+    "discounted: hybrid_beamqa_sparql vs reranker_beamqa": {
+      "only_first": 34,
+      "only_second": 82,
+      "p": 9.69e-06
+    },
+    "discounted: beamqa vs reranker_beamqa_sparql": {
+      "only_first": 27,
+      "only_second": 82,
+      "p": 1.26e-07
+    },
+    "discounted: hybrid_beamqa_sparql vs reranker_beamqa_sparql": {
+      "only_first": 23,
+      "only_second": 75,
+      "p": 1.32e-07
+    },
+    "beamqa: link_prediction vs observed_only": {
+      "only_first": 38,
+      "only_second": 10,
+      "p": 6.17e-05
+    },
+    "beamqa: link_prediction vs discounted": {
+      "only_first": 15,
+      "only_second": 11,
+      "p": 0.557
+    },
+    "hybrid_beamqa_sparql: link_prediction vs observed_only": {
+      "only_first": 48,
+      "only_second": 13,
+      "p": 7.67e-06
+    },
+    "hybrid_beamqa_sparql: link_prediction vs discounted": {
+      "only_first": 24,
+      "only_second": 13,
+      "p": 0.0989
+    },
+    "reranker_beamqa_sparql: link_prediction vs observed_only": {
+      "only_first": 36,
+      "only_second": 30,
+      "p": 0.539
+    },
+    "reranker_beamqa_sparql: link_prediction vs discounted": {
+      "only_first": 36,
+      "only_second": 30,
+      "p": 0.539
+    }
+  },
+  "fusion": {
+    "link_prediction": {
+      "hybrid_beamqa_sparql": [
+        "w=0.4",
+        "w=0.4",
+        "w=0.4",
+        "w=0.4",
+        "w=0.4"
+      ],
+      "reranker_beamqa": [
+        "w=0.5",
+        "w=0.4",
+        "w=0.5",
+        "w=0.4",
+        "w=0.5"
+      ],
+      "reranker_sparql": [
+        "w=0.2",
+        "w=0.3",
+        "w=0.2",
+        "w=0.2",
+        "w=0.2"
+      ],
+      "reranker_beamqa_sparql": [
+        "w1=0.4 w2=0.2",
+        "w1=0.3 w2=0.2",
+        "w1=0.5 w2=0.1",
+        "w1=0.3 w2=0.2",
+        "w1=0.4 w2=0.2"
+      ]
+    },
+    "observed_only": {
+      "hybrid_beamqa_sparql": [
+        "w=0.6",
+        "w=0.7",
+        "w=0.1",
+        "w=0.7",
+        "w=0.7"
+      ],
+      "reranker_beamqa": [
+        "w=0.6",
+        "w=0.6",
+        "w=0.6",
+        "w=0.6",
+        "w=0.6"
+      ],
+      "reranker_sparql": [
+        "w=0.9",
+        "w=0.9",
+        "w=0.5",
+        "w=0.5",
+        "w=0.9"
+      ],
+      "reranker_beamqa_sparql": [
+        "w1=0.5 w2=0.3",
+        "w1=0.5 w2=0.3",
+        "w1=0.3 w2=0.4",
+        "w1=0.3 w2=0.4",
+        "w1=0.5 w2=0.3"
+      ]
+    },
+    "discounted": {
+      "hybrid_beamqa_sparql": [
+        "w=0.6",
+        "w=0.7",
+        "w=0.1",
+        "w=0.7",
+        "w=0.7"
+      ],
+      "reranker_beamqa": [
+        "w=0.6",
+        "w=0.6",
+        "w=0.6",
+        "w=0.6",
+        "w=0.6"
+      ],
+      "reranker_sparql": [
+        "w=0.9",
+        "w=0.9",
+        "w=0.5",
+        "w=0.5",
+        "w=0.5"
+      ],
+      "reranker_beamqa_sparql": [
+        "w1=0.5 w2=0.3",
+        "w1=0.5 w2=0.3",
+        "w1=0.3 w2=0.4",
+        "w1=0.3 w2=0.4",
+        "w1=0.5 w2=0.3"
+      ]
+    }
+  },
+  "by_group": {
+    "link_prediction": {
+      "beamqa": {
+        "intact": 797,
+        "cut": 167,
+        "unreachable": 6
+      },
+      "bart": {
+        "intact": 770,
+        "cut": 139,
+        "unreachable": 4
+      },
+      "sparql": {
+        "intact": 679,
+        "cut": 137,
+        "unreachable": 4
+      },
+      "reranker": {
+        "intact": 809,
+        "cut": 179,
+        "unreachable": 6
+      },
+      "hybrid_beamqa_sparql": {
+        "intact": 804,
+        "cut": 170,
+        "unreachable": 6
+      },
+      "reranker_beamqa": {
+        "intact": 837,
+        "cut": 181,
+        "unreachable": 7
+      },
+      "reranker_sparql": {
+        "intact": 826,
+        "cut": 179,
+        "unreachable": 6
+      },
+      "reranker_beamqa_sparql": {
+        "intact": 838,
+        "cut": 181,
+        "unreachable": 8
+      }
+    },
+    "observed_only": {
+      "beamqa": {
+        "intact": 800,
+        "cut": 136,
+        "unreachable": 6
+      },
+      "bart": {
+        "intact": 771,
+        "cut": 112,
+        "unreachable": 4
+      },
+      "sparql": {
+        "intact": 677,
+        "cut": 107,
+        "unreachable": 4
+      },
+      "reranker": {
+        "intact": 792,
+        "cut": 163,
+        "unreachable": 6
+      },
+      "hybrid_beamqa_sparql": {
+        "intact": 803,
+        "cut": 136,
+        "unreachable": 6
+      },
+      "reranker_beamqa": {
+        "intact": 840,
+        "cut": 170,
+        "unreachable": 7
+      },
+      "reranker_sparql": {
+        "intact": 830,
+        "cut": 167,
+        "unreachable": 5
+      },
+      "reranker_beamqa_sparql": {
+        "intact": 846,
+        "cut": 168,
+        "unreachable": 7
+      }
+    },
+    "discounted": {
+      "beamqa": {
+        "intact": 802,
+        "cut": 158,
+        "unreachable": 6
+      },
+      "bart": {
+        "intact": 771,
+        "cut": 126,
+        "unreachable": 4
+      },
+      "sparql": {
+        "intact": 679,
+        "cut": 137,
+        "unreachable": 4
+      },
+      "reranker": {
+        "intact": 792,
+        "cut": 165,
+        "unreachable": 6
+      },
+      "hybrid_beamqa_sparql": {
+        "intact": 805,
+        "cut": 158,
+        "unreachable": 6
+      },
+      "reranker_beamqa": {
+        "intact": 840,
+        "cut": 170,
+        "unreachable": 7
+      },
+      "reranker_sparql": {
+        "intact": 830,
+        "cut": 168,
+        "unreachable": 5
+      },
+      "reranker_beamqa_sparql": {
+        "intact": 846,
+        "cut": 168,
+        "unreachable": 7
+      }
+    }
+  }
+}
