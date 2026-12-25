@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import random
-from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 import torch
 
@@ -29,11 +29,13 @@ class BeamExecutor:
     * ``"random"`` - shuffled with ``seed`` (measures sensitivity to tie order)
 
     With ``predict_missing=False`` only observed edges are followed: the ablation
-    without link prediction. ComplEx probabilities still order ties.
+    without link prediction. ComplEx probabilities still order ties. With
+    ``predict_missing="fallback"`` predictions are used only for an (entity,
+    relation) pair that has no observed edge at all.
     """
 
     def __init__(self, kg: KnowledgeGraph, beam: int = 20, ties: str = "link",
-                 seed: int = 0, batch_size: int = 64, predict_missing: bool = True):
+                 seed: int = 0, batch_size: int = 64, predict_missing: Union[bool, str] = True):
         if ties not in ("link", "index", "random"):
             raise ValueError(f"unknown tie policy: {ties}")
         self.kg, self.beam, self.ties, self.batch_size = kg, beam, ties, batch_size
@@ -67,7 +69,7 @@ class BeamExecutor:
             observed = list(observed)
             self.rng.shuffle(observed)
         out = [Candidate(e, 1.0, p) for e, p in observed[:self.beam]]
-        if self.predict_missing:
+        if self.predict_missing is True or (self.predict_missing == "fallback" and not out):
             out += [Candidate(e, p, p) for e, p in predicted[:self.beam - len(out)]]
         return out
 

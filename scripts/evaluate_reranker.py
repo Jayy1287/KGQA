@@ -1,0 +1,203 @@
+"""Evaluate reranked candidate paths, alone and combined with the earlier systems.
+
+    python scripts/evaluate_reranker.py --kg artifacts/kg.pt --tag full --out results/reranker/full
+
+Reads the candidates written by rerank_paths.py. For each question the paths are
+scored by (1 - beta) * softmax(logit / T) + beta * BART probability and the best k
+are kept, renormalised; T, beta and k are chosen on the development questions,
+separately with and without link prediction. On the test set the reranked paths
+are then combined with BeamQA's and SPARQL's paths by late fusion, the weights
+chosen by 5-fold cross-validation as in evaluate.py.
+
+Every system runs in four modes: with link prediction, on observed edges only,
+with a per-hop fallback (link prediction only for an entity and relation with
+no observed edge) and with an observed-first gate (each path source answers from
+observed edges when they yield an answer, and with link prediction otherwise).
+"""
+import argparse
+import itertools
+import json
+import math
+import random
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evaluate import WEIGHTS, Evaluator, fuse, summary  # noqa: E402
+
+from collections import defaultdict  # noqa: E402
+
+from kgqa.data import (ScoredPath, load_beamqa_paths, load_gold_paths, load_paths, load_test,  # noqa: E402
+                       load_train, normalise)
+from kgqa.kg import KnowledgeGraph  # noqa: E402
+from kgqa.metrics import mcnemar, mean  # noqa: E402
+
+TEMPERATURES = (0.5, 1.0, 2.0, 4.0)
+PRIORS = (0.0, 0.25, 0.5, 0.75)
+KEEP = (1, 2, 3, 5)
+MODES = ("link_prediction", "observed_only", "fallback", "observed_first")
+
+
+def load_candidates(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
+def select(rows, temperature, prior, keep):
+    """Best ``keep`` paths by (1 - prior) * softmax(logit / T) + prior * BART probability.
+
+    The softmax runs over the stored candidates (the reranker's top paths and every
+    model proposal), which hold nearly all of its mass.
+    """
+    out = []
+    for row in rows:
+        if not row:
+            out.append([])
+            continue
+        logits = [r[1] / temperature for r in row]
+        top = max(logits)
+        exp = [math.exp(x - top) for x in logits]
+        z = sum(exp)
+        scored = sorted(((1 - prior) * e / z + prior * (r[2] or 0.0), tuple(r[0])) for e, r in zip(exp, row))
+        best = scored[::-1][:keep]
+        total = sum(s for s, _ in best) or 1.0
+        out.append([ScoredPath(p, s / total) for s, p in best])
+    return out
+
+
+def gate(observed, linked):
+    """Observed-first: keep the observed-edge evidence unless it is empty."""
+    return [o if o else x for o, x in zip(observed, linked)]
+
+
+def cross_validate(ev, questions, candidates, folds=5, seed=0):
+    """Pick one candidate evidence list per fold on the other folds; score the held-out fold."""
+    scored = {name: (ev.correct(questions, e, 1), ev.correct(questions, e, 3)) for name, e in candidates.items()}
+    order = list(range(len(questions)))
+    random.Random(seed).shuffle(order)
+    h1, h3, chosen = [False] * len(order), [False] * len(order), []
+    for f in range(folds):
+        held_out = set(order[f::folds])
+        best = max(scored, key=lambda n: sum(scored[n][0][i] for i in order if i not in held_out))
+        chosen.append(best)
+        for i in held_out:
+            h1[i], h3[i] = scored[best][0][i], scored[best][1][i]
+    return h1, h3, chosen
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--data", type=Path, default=Path("data/Data"))
+    p.add_argument("--kg", type=Path, default=Path("artifacts/kg.pt"))
+    p.add_argument("--tag", required=True)
+    p.add_argument("--paths", type=Path, default=Path("results/paths"))
+    p.add_argument("--beam", type=int, default=20)
+    p.add_argument("--out", type=Path, required=True)
+    args = p.parse_args()
+    start = time.time()
+
+    def log(message):
+        print(f"[{time.time() - start:5.0f}s] {message}", flush=True)
+
+    test = load_test(args.data / "QA_data/WQSP/test_wqsp.txt")
+    train = load_train(args.data / "QA_data/WQSP/train_wqsp.csv")
+    dev = [train[i] for i in json.loads((args.paths / "dev_index.json").read_text())]
+    cand = {s: load_candidates(args.paths / f"candidates_{args.tag}_{s}.jsonl") for s in ("dev", "test")}
+    sources = {
+        "beamqa": load_beamqa_paths(args.data / "Path_gen/outputs/wqsp_predictions_wscores.txt"),
+        "bart": load_paths(args.paths / "bart_test.jsonl"),
+        "sparql": load_paths(args.paths / "m2m100_test.jsonl"),
+    }
+
+    # 0. path selection alone: how often is the best path an annotated one?
+    gold = defaultdict(set)
+    for q, _, path in load_gold_paths(args.data / "Path_gen/test_noc.txt"):
+        gold[normalise(q)].add(path)
+    gold = [gold.get(normalise(q.text), set()) for q in test]
+    reranked = [[tuple(r[0]) for r in row] for row in cand["test"]]
+    ranked_paths = {"reranker": reranked, **{n: [[x.relations for x in row] for row in v] for n, v in sources.items()}}
+    path_accuracy = {name: {f"gold_in_top{k}": round(mean([bool(set(r[:k]) & g) for r, g in zip(rows, gold)]), 4)
+                            for k in (1, 3, 10)} for name, rows in ranked_paths.items()}
+    path_accuracy["stored_candidates_contain_gold"] = round(mean([bool(set(r) & g) for r, g in zip(reranked, gold)]), 4)
+    log(f"path accuracy: {path_accuracy}")
+
+    kg = KnowledgeGraph.load(args.kg)
+    modes = {"link_prediction": Evaluator(kg, args.beam, True), "observed_only": Evaluator(kg, args.beam, False),
+             "fallback": Evaluator(kg, args.beam, "fallback")}
+    for mode in ("observed_only", "fallback"):
+        modes[mode].cache = modes["link_prediction"].cache
+    log("graph loaded")
+
+    def no_similarity(question, path):
+        return 0.0
+
+    def evidence(mode, questions, paths):
+        if mode == "observed_first":
+            return gate(evidence("observed_only", questions, paths), evidence("link_prediction", questions, paths))
+        return modes[mode].evidence(questions, paths, no_similarity)
+
+    ev = modes["link_prediction"]  # scoring does not depend on the mode
+
+    # 1. choose temperature, BART prior and number of paths on the development questions
+    grid = list(itertools.product(TEMPERATURES, PRIORS, KEEP))
+    tuning, chosen = {}, {}
+    for mode in MODES:
+        scores = {}
+        for t, b, k in grid:
+            scores[(t, b, k)] = mean(ev.correct(dev, evidence(mode, dev, select(cand["dev"], t, b, k)), 1))
+        best = max(grid, key=lambda c: (scores[c], -c[2]))
+        chosen[mode] = best
+        tuning[mode] = {"chosen": {"temperature": best[0], "bart_prior": best[1], "paths": best[2]},
+                        "dev_hits@1": round(scores[best], 4),
+                        "dev_hits@1_bart_only": round(mean(ev.correct(
+                            dev, evidence(mode, dev, select(cand["dev"], 1.0, 1.0, 3)), 1)), 4),
+                        "grid": {f"T={c[0]} beta={c[1]} k={c[2]}": round(v, 4) for c, v in scores.items()}}
+        log(f"{mode}: dev Hits@1 {scores[best]:.4f} with T={best[0]} beta={best[1]} k={best[2]}")
+
+    # 2. test set: every system in every mode
+    systems, per_question, fusion = {}, {}, {}
+    for mode in MODES:
+        e = {name: evidence(mode, test, paths) for name, paths in sources.items()}
+        e["reranker"] = evidence(mode, test, select(cand["test"], *chosen[mode]))
+        runs = {name: (ev.correct(test, x, 1), ev.correct(test, x, 3)) for name, x in e.items()}
+        pools = {
+            "hybrid_beamqa_sparql": {f"w={w}": fuse(e["beamqa"], e["sparql"], w) for w in WEIGHTS},
+            "reranker_beamqa": {f"w={w}": fuse(e["reranker"], e["beamqa"], w) for w in WEIGHTS},
+            "reranker_sparql": {f"w={w}": fuse(e["reranker"], e["sparql"], w) for w in WEIGHTS},
+            "reranker_beamqa_sparql": {f"w1={w1} w2={w2}": fuse(fuse(e["reranker"], e["beamqa"], w1), e["sparql"], w2)
+                                       for w1 in WEIGHTS for w2 in WEIGHTS[:6]},
+        }
+        fusion[mode] = {}
+        for name, pool in pools.items():
+            h1, h3, picks = cross_validate(ev, test, pool)
+            runs[name] = (h1, h3)
+            fusion[mode][name] = picks
+        systems[mode] = {name: summary(*v) for name, v in runs.items()}
+        per_question[mode] = {name: [int(x) for x in v[0]] for name, v in runs.items()}
+        log(f"{mode}: " + ", ".join(f"{n} {s['hits@1']:.3f}" for n, s in systems[mode].items()))
+
+    # 3. paired tests against the strongest earlier system, BeamQA + SPARQL
+    tests = {}
+    for mode, runs in per_question.items():
+        for name in ("reranker", "reranker_beamqa", "reranker_beamqa_sparql"):
+            for base in ("beamqa", "hybrid_beamqa_sparql"):
+                a, b, pv = mcnemar(runs[base], runs[name])
+                tests[f"{mode}: {base} vs {name}"] = {"only_first": a, "only_second": b, "p": float(f"{pv:.3g}")}
+    for name in ("beamqa", "hybrid_beamqa_sparql", "reranker_beamqa_sparql"):
+        for mode in ("observed_only", "fallback", "observed_first"):
+            a, b, pv = mcnemar(per_question["link_prediction"][name], per_question[mode][name])
+            tests[f"{name}: link_prediction vs {mode}"] = {"only_first": a, "only_second": b,
+                                                           "p": float(f"{pv:.3g}")}
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    meta = {"graph": args.kg.name, "test_questions": len(test), "dev_questions": len(dev), "beam": args.beam}
+    (args.out / "systems.json").write_text(json.dumps(
+        {**meta, "path_accuracy": path_accuracy, "systems": systems, "mcnemar": tests, "fusion": fusion}, indent=2) + "\n")
+    (args.out / "tuning.json").write_text(json.dumps({**meta, **tuning}, indent=2) + "\n")
+    (args.out / "per_question.json").write_text(json.dumps(per_question, separators=(",", ":")) + "\n")
+    print(json.dumps({"path_accuracy": path_accuracy, "systems": systems, "mcnemar": tests}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

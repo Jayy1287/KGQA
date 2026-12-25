@@ -139,3 +139,58 @@ def test_metrics():
     only_a, only_b, p = mcnemar([True] * 10, [False] * 10)
     assert (only_a, only_b) == (10, 0) and p == pytest.approx(2 * 0.5 ** 10)
     assert math.isclose(mcnemar([True], [True])[2], 1.0)
+
+
+def test_enumerate_paths_lists_one_and_two_hop_paths():
+    from kgqa.candidates import enumerate_paths
+
+    kg = one_hot_kg([(0, 0, 1), (1, 1, 2), (2, 2, 3)], [])
+    assert enumerate_paths(kg, 0) == [("directed_by",), ("directed_by", "born_in")]
+
+
+def test_merge_candidates_keeps_proposals_missing_from_the_graph():
+    from kgqa.candidates import merge_candidates
+    from kgqa.data import ScoredPath
+
+    grounded = [("directed_by",)]
+    bart = [ScoredPath(("directed_by", "born_in"), 0.7), ScoredPath(("unknown",), 0.3)]
+    candidates, priors = merge_candidates(grounded, [bart, []], set(RELATIONS))
+    assert candidates == [("directed_by",), ("directed_by", "born_in")]
+    assert priors["0"] == {("directed_by", "born_in"): 0.7} and priors["1"] == {}
+
+
+def test_fallback_predicts_only_where_no_edge_is_observed():
+    believed = [(1, 1, 2, 12.0), (0, 0, 4, 12.0)]  # link prediction also believes inception-directed_by-tenet
+    kg = one_hot_kg([(0, 0, 1)], believed)
+    full = BeamExecutor(kg, beam=3).run([(0, ["directed_by"])])[0]
+    fallback = BeamExecutor(kg, beam=3, predict_missing="fallback").run([(0, ["directed_by"])])[0]
+    assert {ENTITIES[c.entity] for c in full} >= {"nolan", "tenet"}
+    assert [ENTITIES[c.entity] for c in fallback] == ["nolan"]
+    bridged = BeamExecutor(kg, beam=3, predict_missing="fallback").run([(0, ["directed_by", "born_in"])])[0]
+    assert ENTITIES[bridged[0].entity] == "london"
+
+
+def test_reranker_learns_to_prefer_the_gold_path():
+    pytest.importorskip("transformers")
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+
+    from kgqa.reranker import PathReranker
+
+    import tempfile
+    from pathlib import Path
+
+    words = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "who", "directed", "by", "born", "in", "film",
+             "people", "person", "place", "of", "birth", "director"]
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "vocab.txt").write_text("\n".join(words))
+        BertTokenizerFast(str(Path(tmp) / "vocab.txt")).save_pretrained(tmp)
+        config = BertConfig(vocab_size=len(words), hidden_size=16, num_hidden_layers=1, num_attention_heads=2,
+                            intermediate_size=32, num_labels=1)
+        torch.manual_seed(0)
+        BertForSequenceClassification(config).save_pretrained(tmp)
+        reranker = PathReranker(tmp)
+    gold, other = ("film.film.directed_by",), ("people.person.place_of_birth",)
+    groups = [("who directed it", [gold], [other])] * 16 + [("where was he born", [other], [gold])] * 16
+    reranker.fit(groups, epochs=8, negatives=1, questions_per_step=4, lr=3e-3, log=lambda m: None)
+    a, b = reranker.score("who directed it", [gold, other])
+    assert a > b
