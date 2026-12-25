@@ -46,11 +46,18 @@ python scripts/metaqa_prepare.py --data metaqa --out artifacts/metaqa
 |---|---|---|
 | BART-base path generator | 560 MB | `scripts/train_path_generator.py` |
 | M2M100-418M Text2SPARQL | 1.9 GB | fine-tuned following [LMs4Text2SPARQL](https://github.com/AKSW/LMs4Text2SPARQL) |
-| MiniLM-L6 path reranker | 90 MB | `scripts/train_reranker.py` (about 9 minutes on four CPU threads) |
-| MiniLM-L6 path reranker for MetaQA | 90 MB | `scripts/metaqa_run.py`, on its first run |
+| MiniLM-L6 path reranker | 90 MB | `scripts/train_reranker.py` (about 9 minutes on four CPU threads), or download [sanjayrajakumar/kgqa-path-reranker-webqsp](https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-webqsp) |
+| MiniLM-L6 path reranker for MetaQA | 90 MB | `scripts/metaqa_run.py`, on its first run, or download [sanjayrajakumar/kgqa-path-reranker-metaqa](https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-metaqa) |
 | Qwen3-1.7B (zero-shot, not trained) | 3.4 GB | downloaded from Hugging Face by `scripts/llm_select_paths.py` |
 
-The relation paths both models predict for the test set are in `results/paths/`, so
+To use the published rerankers, download them into `artifacts/`:
+
+```sh
+hf download sanjayrajakumar/kgqa-path-reranker-webqsp --local-dir artifacts/reranker
+hf download sanjayrajakumar/kgqa-path-reranker-metaqa --local-dir artifacts/metaqa_reranker
+```
+
+The relation paths the two generators (BART and M2M100) predict for the test set are in `results/paths/`, so
 `scripts/evaluate.py` runs without either checkpoint. So are the reranker's scored candidates
 (`candidates_*.jsonl`), so `scripts/evaluate_reranker.py` runs without the reranker, and the language
 model's choices (`results/llm/`), so `scripts/evaluate_llm.py` runs without it. Rules are mined from the

@@ -71,7 +71,8 @@ the full graph, and the whole drop comes from the third whose path was cut.
 **A path reranker.** A 22M-parameter cross-encoder ranks every 1- and 2-hop path around the topic
 entity, together with the generators' proposals. It is trained on annotated paths and on other paths
 that lead to the same answers. Answers reached through predicted edges are discounted by a factor
-chosen on the development set.
+chosen on the development set. The trained reranker is on Hugging Face:
+[sanjayrajakumar/kgqa-path-reranker-webqsp](https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-webqsp).
 
 **Rule completion for cut paths.** Of the gold-path edges the half graph lost, many still have their
 reverse edge in the graph. Rules mined from the incomplete graph in seconds (390 one-hop rules such as
@@ -96,7 +97,7 @@ graph (UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3), and above them on the half graph (
 - **MetaQA.** The same pipeline reaches 98.5 on the full MetaQA graph. On two half graphs with the same
   deletion rate it shows when completion can work: with directed edges removed independently, rules add
   6.1 points (70.3 → 76.4); with whole facts removed there is nothing left to infer from, and they add
-  nothing.
+  nothing. Reranker: [sanjayrajakumar/kgqa-path-reranker-metaqa](https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-metaqa).
 - **A small language model.** Qwen3-1.7B, asked zero-shot to choose among the reranker's ten best paths,
   answers 54.5 against the reranker's 72.4 on the same shortlist, and mixing the two does not help
   significantly.
