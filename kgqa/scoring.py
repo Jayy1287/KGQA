@@ -9,6 +9,7 @@ class PathEvidence(NamedTuple):
     path_score: float        # confidence of the path generator
     entity_score: float      # confidence of the beam executor
     similarity: float = 0.0  # question/path semantic similarity
+    kind: int = 0            # weakest edge used: 0 observed, 1 inferred by a rule, 2 predicted
 
 
 def final_score(e: PathEvidence, alpha: float = 1.0) -> float:

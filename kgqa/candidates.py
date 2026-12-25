@@ -9,24 +9,32 @@ from .kg import KnowledgeGraph
 Path = Tuple[str, ...]
 
 
-def enumerate_paths(kg: KnowledgeGraph, head: int, max_neighbours: int = 64) -> List[Path]:
+def enumerate_paths(kg: KnowledgeGraph, head: int, max_neighbours: int = 64, completer=None) -> List[Path]:
     """Every 1-hop and 2-hop relation path leaving ``head`` over observed edges.
 
     Second hops are collected from at most ``max_neighbours`` intermediate entities
     per first relation (taken evenly from the sorted tails), which bounds the cost
-    for hub entities with millions of edges.
+    for hub entities with millions of edges. With a ``completer``
+    (kgqa.completion.RuleCompleter) edges inferred by its rules count as well.
     """
     relations = kg.relations
     out = set()
-    for r1 in kg.out_relations(head):
+    firsts = {r: None for r in kg.out_relations(head)}
+    if completer is not None:
+        firsts.update({r: None for r in completer.inferred_relations(head) if r not in firsts})
+    for r1 in firsts:
         out.add((relations[r1],))
         tails = [t for t in kg.tails(head, r1) if t != head]
+        if completer is not None:
+            tails = sorted(set(tails) | set(completer.infer(head, r1)))
         if len(tails) > max_neighbours:
             step = len(tails) / max_neighbours
             tails = [tails[int(i * step)] for i in range(max_neighbours)]
         seconds = set()
         for t in tails:
             seconds.update(kg.out_relations(t))
+            if completer is not None:
+                seconds.update(completer.inferred_relations(t))
         out.update((relations[r1], relations[r2]) for r2 in seconds)
     return sorted(out)
 

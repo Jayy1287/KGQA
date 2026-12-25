@@ -191,3 +191,45 @@ def test_reach_follows_observed_edges_only():
     kg = one_hot_kg([(0, 0, 1), (1, 1, 2)], [(1, 1, 3, 12.0)])
     assert reach(kg, 0, ("directed_by", "born_in")) == {2}
     assert reach(kg, 0, ("born_in",)) == set()
+
+
+def inverse_kg():
+    """Directors and films stored in both directions, with one direction missing for tenet."""
+    entities = [f"film{i}" for i in range(8)] + [f"director{i}" for i in range(8)] + ["tenet", "nolan"]
+    relations = ["directed_by", "directed"]
+    triples = []
+    for i in range(8):
+        triples += [(i, 0, 8 + i), (8 + i, 1, i)]
+    triples.append((17, 1, 16))  # nolan directed tenet, but tenet-directed_by-nolan is missing
+    dim = 4
+    E, R = torch.zeros(len(entities), 2 * dim), torch.zeros(len(relations), 2 * dim)
+    return KnowledgeGraph(entities, relations, triples, E, R, device="cpu")
+
+
+def test_rules_learn_inverse_relations_and_complete_missing_edges():
+    from kgqa.completion import RuleCompleter
+    kg = inverse_kg()
+    completer = RuleCompleter(kg, min_support=3)
+    rule = completer.rules[0][0]
+    assert (rule.body, rule.inverse, rule.confidence) == (1, True, 1.0)
+    assert completer.infer(16, 0) == {17: 1.0}
+    assert 0 in completer.inferred_relations(16)
+
+
+def test_executor_marks_answers_that_needed_an_inferred_edge():
+    from kgqa.completion import RuleCompleter
+    from kgqa.executor import INFERRED, OBSERVED
+    kg = inverse_kg()
+    executor = BeamExecutor(kg, beam=3, predict_missing=False, completer=RuleCompleter(kg, min_support=3))
+    tenet, film = executor.run([(16, ["directed_by"]), (0, ["directed_by"])])
+    assert (kg.entities[tenet[0].entity], tenet[0].kind) == ("nolan", INFERRED)
+    assert (kg.entities[film[0].entity], film[0].kind) == ("director0", OBSERVED)
+    assert BeamExecutor(kg, beam=3, predict_missing=False).run([(16, ["directed_by"])])[0] == []
+
+
+def test_enumerate_paths_with_rules_adds_inferred_first_hops():
+    from kgqa.candidates import enumerate_paths
+    from kgqa.completion import RuleCompleter
+    kg = inverse_kg()
+    assert ("directed_by",) not in enumerate_paths(kg, 16)
+    assert ("directed_by",) in enumerate_paths(kg, 16, completer=RuleCompleter(kg, min_support=3))

@@ -6,7 +6,8 @@ Candidates for each question are the paths that leave its topic entity in the
 graph, BART's top paths and, on the test set, BeamQA's paths and the path
 extracted from the generated SPARQL. Model proposals are kept even when the
 graph lacks them, so that link prediction can still follow them on an
-incomplete graph. Writes results/paths/candidates_<tag>_<split>.jsonl: for every
+incomplete graph. With --rules, paths over edges inferred by rules mined from
+the graph (kgqa/completion.py) are enumerated too. Writes results/paths/candidates_<tag>_<split>.jsonl: for every
 question, its best candidates as [path, reranker logit, BART probability,
 BeamQA probability, proposed by SPARQL, grounded in the graph], with null for a
 probability the model did not assign.
@@ -19,6 +20,7 @@ from pathlib import Path
 import torch
 
 from kgqa.candidates import enumerate_paths, merge_candidates
+from kgqa.completion import build_completer, rule_count
 from kgqa.data import load_beamqa_paths, load_paths, load_test, load_train
 from kgqa.kg import KnowledgeGraph
 from kgqa.reranker import PathReranker
@@ -34,6 +36,8 @@ def main():
     p.add_argument("--bart", default="bart10", help="prefix of the BART path files")
     p.add_argument("--keep", type=int, default=30)
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--rules", default="none", choices=("none", "1", "2"),
+                   help="also enumerate paths over edges inferred by mined rules")
     args = p.parse_args()
     torch.set_num_threads(args.threads)
     start = time.time()
@@ -51,12 +55,14 @@ def main():
     kg = KnowledgeGraph.load(args.kg, device="cpu")
     valid = set(kg.relations)
     reranker = PathReranker(args.reranker)
-    print(f"[{time.time() - start:4.0f}s] graph and reranker loaded", flush=True)
+    completer = build_completer(kg, args.rules, args.data / "Path_gen/train_noc.txt")
+    print(f"[{time.time() - start:4.0f}s] graph and reranker loaded, {rule_count(completer)} rules", flush=True)
 
     for split, (questions, bart, beamqa, sparql) in splits.items():
         out, sizes = [], []
         for i, q in enumerate(questions):
-            grounded = enumerate_paths(kg, kg.entity_id[q.topic]) if q.topic in kg.entity_id else []
+            grounded = enumerate_paths(kg, kg.entity_id[q.topic], completer=completer) \
+                if q.topic in kg.entity_id else []
             candidates, priors = merge_candidates(grounded, [bart[i], beamqa[i], sparql[i]], valid)
             sizes.append(len(candidates))
             logits = reranker.score(q.text, candidates) if candidates else []

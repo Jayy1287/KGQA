@@ -51,7 +51,8 @@ class KnowledgeGraph:
     @classmethod
     def load(cls, path: str | Path, device: Optional[str] = None) -> "KnowledgeGraph":
         """Load the artifact written by ``scripts/prepare_data.py``."""
-        d = torch.load(path, weights_only=True)
+        # memory-mapped: the embedding tables stay in the (reclaimable) file cache
+        d = torch.load(path, weights_only=True, mmap=True)
         return cls(d["entities"], d["relations"], d["triples"].numpy(), d["E"], d["R"], device)
 
     def tails(self, head: int, relation: int) -> List[int]:

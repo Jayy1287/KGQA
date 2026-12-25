@@ -14,6 +14,11 @@ and discounted, where an answer reached through a predicted edge has its score
 multiplied by gamma (chosen on the development questions with T, beta and k).
 gamma = 1 is plain link prediction; a small gamma answers from observed edges
 whenever they give an answer and falls back on link prediction otherwise.
+
+With --rules, edges inferred by rules mined from the graph (kgqa/completion.py)
+are followed as well, in every mode; answers that need one are discounted by
+their own factor, gamma_rule, also chosen on the development questions. With
+--typed, link prediction is restricted to each relation's observed range.
 """
 import argparse
 import itertools
@@ -31,6 +36,8 @@ from collections import defaultdict  # noqa: E402
 
 from kgqa.data import (ScoredPath, load_beamqa_paths, load_gold_paths, load_paths, load_test,  # noqa: E402
                        load_train, normalise)
+from kgqa.completion import build_completer, rule_count  # noqa: E402
+from kgqa.executor import INFERRED, PREDICTED  # noqa: E402
 from kgqa.kg import KnowledgeGraph  # noqa: E402
 from kgqa.metrics import mcnemar, mean  # noqa: E402
 
@@ -38,6 +45,7 @@ TEMPERATURES = (0.25, 0.5, 1.0, 2.0)
 PRIORS = (0.0, 0.25, 0.5, 0.75)
 KEEP = (1, 3, 5, 8)
 GAMMAS = (0.0, 0.01, 0.1, 0.3, 1.0)
+RULE_GAMMAS = (0.03, 0.1, 0.3, 1.0)
 MODES = ("link_prediction", "observed_only", "discounted")
 
 
@@ -68,9 +76,11 @@ def select(rows, temperature, prior, keep):
     return out
 
 
-def discount(evidence, gamma):
-    """Scale the answers reached through a predicted edge (entity score below 1) by gamma."""
-    return [[e if e.entity_score >= 1.0 else e._replace(entity_score=gamma * e.entity_score) for e in x]
+def discount(evidence, gamma, gamma_rule=1.0):
+    """Scale the answers reached through a predicted edge by gamma, and those that
+    needed an edge inferred by a rule (but no predicted one) by gamma_rule."""
+    factor = {PREDICTED: gamma, INFERRED: gamma_rule}
+    return [[e._replace(entity_score=factor[e.kind] * e.entity_score) if e.kind in factor else e for e in x]
             for x in evidence]
 
 
@@ -97,6 +107,10 @@ def main():
     p.add_argument("--paths", type=Path, default=Path("results/paths"))
     p.add_argument("--beam", type=int, default=20)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--rules", default="none", choices=("none", "1", "2"),
+                   help="also follow edges inferred by mined one-hop (1) or one- and two-hop (2) rules")
+    p.add_argument("--typed", action="store_true", help="restrict link prediction to observed ranges")
+    p.add_argument("--cut", type=Path, help="results/analysis/cut.json: also report intact and cut questions")
     args = p.parse_args()
     start = time.time()
 
@@ -125,18 +139,21 @@ def main():
     path_accuracy["stored_candidates_contain_gold"] = round(mean([bool(set(r) & g) for r, g in zip(reranked, gold)]), 4)
     log(f"path accuracy: {path_accuracy}")
 
-    kg = KnowledgeGraph.load(args.kg)
-    linked, observed = Evaluator(kg, args.beam, True), Evaluator(kg, args.beam, False)
+    kg = KnowledgeGraph.load(args.kg, device="cpu")
+    completer = build_completer(kg, args.rules, args.data / "Path_gen/train_noc.txt")
+    rule_gammas = RULE_GAMMAS if completer else (1.0,)
+    linked = Evaluator(kg, args.beam, True, completer, args.typed)
+    observed = Evaluator(kg, args.beam, False, completer, args.typed)
     observed.cache = linked.cache
-    log("graph loaded")
+    log(f"graph loaded, {rule_count(completer)} rules")
 
     def no_similarity(question, path):
         return 0.0
 
-    def evidence(mode, questions, paths, gamma=1.0):
+    def evidence(mode, questions, paths, gamma=1.0, gamma_rule=1.0):
         if mode == "observed_only":
-            return observed.evidence(questions, paths, no_similarity)
-        return discount(linked.evidence(questions, paths, no_similarity), gamma)
+            return discount(observed.evidence(questions, paths, no_similarity), 0.0, gamma_rule)
+        return discount(linked.evidence(questions, paths, no_similarity), gamma, gamma_rule)
 
     ev = linked  # scoring does not depend on the mode
 
@@ -144,30 +161,33 @@ def main():
     scores = {mode: {} for mode in MODES}
     for t, b, k in itertools.product(TEMPERATURES, PRIORS, KEEP):
         paths = select(cand["dev"], t, b, k)
-        with_lp = evidence("link_prediction", dev, paths)
-        scores["link_prediction"][(t, b, k, 1.0)] = mean(ev.correct(dev, with_lp, 1))
-        scores["observed_only"][(t, b, k, 0.0)] = mean(ev.correct(dev, evidence("observed_only", dev, paths), 1))
-        for g in GAMMAS:
-            scores["discounted"][(t, b, k, g)] = mean(ev.correct(dev, discount(with_lp, g), 1))
+        with_lp = linked.evidence(dev, paths, no_similarity)
+        without = observed.evidence(dev, paths, no_similarity)
+        for gr in rule_gammas:
+            scores["link_prediction"][(t, b, k, 1.0, gr)] = mean(ev.correct(dev, discount(with_lp, 1.0, gr), 1))
+            scores["observed_only"][(t, b, k, 0.0, gr)] = mean(ev.correct(dev, discount(without, 0.0, gr), 1))
+            for g in GAMMAS:
+                scores["discounted"][(t, b, k, g, gr)] = mean(ev.correct(dev, discount(with_lp, g, gr), 1))
     tuning, chosen = {}, {}
     for mode in MODES:
         best = max(scores[mode], key=lambda c: (scores[mode][c], -c[2]))
         chosen[mode] = best
-        gamma = best[3] if mode == "discounted" else (1.0 if mode == "link_prediction" else 0.0)
-        bart_only = evidence(mode, dev, select(cand["dev"], 1.0, 1.0, 3), gamma)
-        tuning[mode] = {"chosen": {"temperature": best[0], "bart_prior": best[1], "paths": best[2], "gamma": best[3]},
+        bart_only = evidence(mode, dev, select(cand["dev"], 1.0, 1.0, 3), best[3], best[4])
+        tuning[mode] = {"chosen": {"temperature": best[0], "bart_prior": best[1], "paths": best[2], "gamma": best[3],
+                                   "gamma_rule": best[4]},
                         "dev_hits@1": round(scores[mode][best], 4),
                         "dev_hits@1_bart_only": round(mean(ev.correct(dev, bart_only, 1)), 4),
-                        "grid": {f"T={c[0]} beta={c[1]} k={c[2]} gamma={c[3]}": round(v, 4)
+                        "grid": {f"T={c[0]} beta={c[1]} k={c[2]} gamma={c[3]} gamma_rule={c[4]}": round(v, 4)
                                  for c, v in scores[mode].items()}}
-        log(f"{mode}: dev Hits@1 {scores[mode][best]:.4f} with T={best[0]} beta={best[1]} k={best[2]} gamma={best[3]}")
+        log(f"{mode}: dev Hits@1 {scores[mode][best]:.4f} with T={best[0]} beta={best[1]} k={best[2]} "
+            f"gamma={best[3]} gamma_rule={best[4]}")
 
     # 2. test set: every system in every mode
     systems, per_question, fusion = {}, {}, {}
     for mode in MODES:
-        t, b, k, gamma = chosen[mode]
-        e = {name: evidence(mode, test, paths, gamma) for name, paths in sources.items()}
-        e["reranker"] = evidence(mode, test, select(cand["test"], t, b, k), gamma)
+        t, b, k, gamma, gamma_rule = chosen[mode]
+        e = {name: evidence(mode, test, paths, gamma, gamma_rule) for name, paths in sources.items()}
+        e["reranker"] = evidence(mode, test, select(cand["test"], t, b, k), gamma, gamma_rule)
         runs = {name: (ev.correct(test, x, 1), ev.correct(test, x, 3)) for name, x in e.items()}
         pools = {
             "hybrid_beamqa_sparql": {f"w={w}": fuse(e["beamqa"], e["sparql"], w) for w in WEIGHTS},
@@ -198,10 +218,20 @@ def main():
             tests[f"{name}: link_prediction vs {mode}"] = {"only_first": a, "only_second": b,
                                                            "p": float(f"{pv:.3g}")}
 
+    by_group = {}
+    if args.cut:
+        status = [r["status"] for r in json.loads(args.cut.read_text())["test"]["rows"]]
+        for mode, runs in per_question.items():
+            by_group[mode] = {name: {g: sum(x for x, s in zip(v, status) if s == g)
+                                     for g in ("intact", "cut", "unreachable")} for name, v in runs.items()}
+        log("discounted, by group: " + json.dumps(by_group["discounted"]))
+
     args.out.mkdir(parents=True, exist_ok=True)
-    meta = {"graph": args.kg.name, "test_questions": len(test), "dev_questions": len(dev), "beam": args.beam}
+    meta = {"graph": args.kg.name, "test_questions": len(test), "dev_questions": len(dev), "beam": args.beam,
+            "candidates": args.tag, "rules": rule_count(completer), "typed": args.typed}
     (args.out / "systems.json").write_text(json.dumps(
-        {**meta, "path_accuracy": path_accuracy, "systems": systems, "mcnemar": tests, "fusion": fusion}, indent=2) + "\n")
+        {**meta, "path_accuracy": path_accuracy, "systems": systems, "mcnemar": tests, "fusion": fusion,
+         "by_group": by_group}, indent=2) + "\n")
     (args.out / "tuning.json").write_text(json.dumps({**meta, **tuning}, indent=2) + "\n")
     (args.out / "per_question.json").write_text(json.dumps(per_question, separators=(",", ":")) + "\n")
     print(json.dumps({"path_accuracy": path_accuracy, "systems": systems, "mcnemar": tests}, indent=1))

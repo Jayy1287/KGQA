@@ -24,12 +24,14 @@ WEIGHTS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
 
 class Evaluator:
-    def __init__(self, kg, beam, predict_missing=True):
+    def __init__(self, kg, beam, predict_missing=True, completer=None, typed=False):
         self.kg, self.beam, self.cache, self.predict_missing = kg, beam, {}, predict_missing
+        self.completer, self.typed = completer, typed
 
     def evidence(self, questions, paths, similarity, ties="link", seed=0):
         """Run every path; keep its best entity together with the path's scores."""
-        executor = BeamExecutor(self.kg, self.beam, ties, seed, predict_missing=self.predict_missing)
+        executor = BeamExecutor(self.kg, self.beam, ties, seed, predict_missing=self.predict_missing,
+                                completer=self.completer, typed=self.typed)
         executor.cache = self.cache  # link predictions do not depend on the tie policy
         jobs = [(i, p) for i, row in enumerate(paths) for p in row if questions[i].topic in self.kg.entity_id]
         ranked = executor.run([(self.kg.entity_id[questions[i].topic], p.relations) for i, p in jobs])
@@ -37,7 +39,8 @@ class Evaluator:
         for (i, p), candidates in zip(jobs, ranked):
             if candidates:
                 sim = similarity(questions[i].text, p.relations)
-                out[i].append(PathEvidence(candidates[0].entity, p.score, candidates[0].score, sim))
+                best = candidates[0]
+                out[i].append(PathEvidence(best.entity, p.score, best.score, sim, best.kind))
         return out
 
     def correct(self, questions, evidence, k, alpha=1.0, aggregate="noisy_or"):
