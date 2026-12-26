@@ -3,6 +3,9 @@
   "test_questions": 1639,
   "dev_questions": 285,
   "beam": 20,
+  "candidates": "half_gold",
+  "rules": 0,
+  "typed": false,
   "path_accuracy": {
     "reranker": {
       "gold_in_top1": 0.662,
@@ -185,9 +188,9 @@
         "hits@3": 0.4753
       },
       "reranker": {
-        "hits@1": 0.5473,
+        "hits@1": 0.5479,
         "ci95": [
-          0.5229,
+          0.5235,
           0.5723
         ],
         "hits@3": 0.6272
@@ -209,10 +212,10 @@
         "hits@3": 0.6443
       },
       "reranker_sparql": {
-        "hits@1": 0.5613,
+        "hits@1": 0.5589,
         "ci95": [
-          0.5363,
-          0.5851
+          0.5333,
+          0.5827
         ],
         "hits@3": 0.6351
       },
@@ -288,14 +291,14 @@
       "p": 1.78e-07
     },
     "discounted: beamqa vs reranker": {
-      "only_first": 80,
+      "only_first": 79,
       "only_second": 66,
-      "p": 0.282
+      "p": 0.319
     },
     "discounted: hybrid_beamqa_sparql vs reranker": {
-      "only_first": 86,
+      "only_first": 85,
       "only_second": 64,
-      "p": 0.0861
+      "p": 0.101
     },
     "discounted: beamqa vs reranker_beamqa": {
       "only_first": 20,
@@ -427,7 +430,7 @@
       "reranker_sparql": [
         "w=0.9",
         "w=0.9",
-        "w=0.9",
+        "w=0.4",
         "w=0.8",
         "w=0.9"
       ],
@@ -439,5 +442,6 @@
         "w1=0.9 w2=0.5"
       ]
     }
-  }
+  },
+  "by_group": {}
 }

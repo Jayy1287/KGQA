@@ -23,20 +23,20 @@
 \maketitle
 
 \begin{abstract}
-Benchmarks for question answering over incomplete knowledge graphs delete a random half of the
-triples and report one accuracy number. We split the questions instead by whether an annotated
-relation path still reaches an answer. On the half-graph version of WebQSP, the third of the
-questions whose path was \emph{cut} accounts for the entire drop from the full graph: questions whose
-path is \emph{intact} are answered as well as before. We then show that much of the cut evidence is
-still in the graph, in another form: the split deleted the two directions of a fact independently,
-so the reverse edge often survives. One-hop rules mined from the incomplete graph in four seconds,
-followed by link prediction restricted to each relation's observed range, recover 41\% more cut
-questions than link prediction alone under oracle paths. In a full system built around a
-22M-parameter path reranker, they raise Hits@1 on the half graph from 58.4 to 62.4, above published
-non-LLM results, while the development set correctly rejects them on the complete graph. On MetaQA,
-two half graphs with the same deletion rate but different deletion schemes end 14 points apart, and
-rules help only on the one that leaves redundant evidence. A zero-shot 1.7B-parameter language model
-is a much weaker path selector than the trained reranker. Everything runs on a laptop.
+Benchmarks for question answering over incomplete knowledge graphs delete triples and report one
+accuracy number. We split the questions instead by whether an annotated relation path still reaches
+an answer. On WebQSP's standard half graph, the third of the questions whose path was \emph{cut}
+accounts for the entire drop from the full graph: questions whose path is \emph{intact} are answered
+as well as before. Much of the cut evidence is still in the graph in another form, because the split
+deleted the two directions of a fact independently. One-hop rules mined from the incomplete graph in
+four seconds recover 41\% more cut questions than link prediction under oracle paths. They lift a
+system built around a 22M-parameter path reranker from 58.4 to 62.4 Hits@1, above the best published
+result on the same graph (59.5). How the triples are deleted decides how much can be recovered. On
+MetaQA, two half graphs with the same deletion rate end 14 points apart. Under Generate-on-Graph's
+protocol, which deletes every edge between the affected entities, the same system leads LLM agents
+built on GPT-3.5 up to 20\% deletion and falls behind from 60\%. That gap closes without an agent:
+Qwen3-8B in 4-bit, reading the reranker's evidence, scores 73.4 at 40\% deletion against 66.6 for
+Generate-on-Graph. Everything runs on a laptop.
 \end{abstract}
 
 \section{Introduction}
@@ -47,11 +47,14 @@ of the triples of the WebQSP graph \citep{yih2016webqsp} or of MetaQA \citep{zha
 reports Hits@1. Embedding-based systems answer through predicted edges \citep{trouillon2016complex,
 atif2023beamqa}, and later work narrows the gap with better reasoning
 \citep{xie2022gfc, thai2022cbrikb}. Large language models do well on complete graphs but degrade
-sharply when crucial triples go missing \citep{luo2024chatkbqa}.
+sharply when crucial triples go missing \citep{luo2024chatkbqa}, which agents such as
+Generate-on-Graph counter by letting the model supply missing facts itself
+\citep{xu2024gog, sun2024tog}.
 
 A single accuracy number hides which questions actually lost their evidence. A random deletion
 leaves many questions untouched, and a method can gain on those by better path selection without
-recovering anything. We make three contributions.
+recovering anything. And protocols differ in \emph{how} they delete, which decides whether the lost
+evidence can be recovered from the graph at all. We make four contributions.
 
 \begin{enumerate}
 \setlength\itemsep{1pt}
@@ -61,9 +64,12 @@ questions are cut, and they account for the whole loss (\S\ref{sec:diagnosis}).
 \item \textbf{Rule completion for cut paths.} The deletion often leaves the reverse edge or a
 parallel relation. Rules mined from the incomplete graph, executed before link prediction, recover
 these edges at negligible cost (\S\ref{sec:completion}).
-\item \textbf{Evidence across benchmarks and selectors.} On MetaQA the deletion \emph{scheme}, not
-the rate, decides what completion can achieve (\S\ref{sec:metaqa}); a small zero-shot LLM does not
-replace a trained reranker (\S\ref{sec:llm}).
+\item \textbf{The deletion scheme matters more than the rate.} On MetaQA, and on
+Generate-on-Graph's crucial-triple deletion, completion helps exactly as far as the protocol leaves
+redundant evidence (\S\ref{sec:metaqa}, \S\ref{sec:ikg}).
+\item \textbf{Language models as readers, not selectors.} A small zero-shot LLM is a poor path
+selector, but an 8B model reading the reranker's evidence matches or beats GPT-3.5 agents where the
+graph has lost its evidence (\S\ref{sec:llm}).
 \end{enumerate}
 
 \section{Setup}
@@ -71,7 +77,8 @@ replace a trained reranker (\S\ref{sec:llm}).
 
 \paragraph{Data.} WebQSP with Freebase as released by BeamQA \citep{atif2023beamqa}: 1,639 test
 questions, 285 development questions held out from training, topic entity given. The half graph
-keeps 3.23M of the triples. Metric: strict Hits@1 with 95\% bootstrap intervals and McNemar tests.
+is EmbedKGQA's \texttt{fbwq\_half}, also used by GFC \citep{xie2022gfc}: it keeps 2.87M of the
+5.76M edges (49.9\%), deleted one directed edge at a time. Metric: strict Hits@1 with 95\% bootstrap intervals and McNemar tests.
 
 \paragraph{Base system.} Candidate relation paths are executed by a beam search over the graph:
 observed edges score 1, and missing edges are filled by ComplEx link prediction
@@ -83,7 +90,7 @@ questions ranks them. Besides the annotated path, any candidate whose observed a
 answers (F1 $\ge$ 0.5) also counts as a positive. Answers reached through a predicted edge are multiplied by a
 discount $\gamma$, chosen on the development set; $\gamma=0$ still ranks them, last. The reranked paths are
 fused with BeamQA's and SPARQL's paths with weights chosen by five-fold cross-validation.
-Table~\ref{tab:main} gives its scores: 77.8 on the full graph and 58.4 on the half graph.
+Table~\ref{tab:main} gives its scores: 78.0 on the full graph and 58.4 on the half graph.
 
 \section{Where the half graph loses questions}
 \label{sec:diagnosis}
@@ -172,24 +179,24 @@ rules were fixed as the main configuration from the development column.
  & full graph & half graph \\
 \midrule
 BeamQA + SPARQL hybrid & 74.6 & 56.1 \\
-Reranker & 75.7 & 56.7 \\
-Reranker + BeamQA + SPARQL & \textbf{77.8} & 58.4 \\
+Reranker & 75.8 & 56.8 \\
+Reranker + BeamQA + SPARQL & \textbf{78.0} & 58.4 \\
 \quad + rule completion, typed LP & 76.6$^\dagger$ & \textbf{62.4} \\
 \midrule
 \multicolumn{3}{l}{\emph{published, no LLM, topic entity given}} \\
-EmbedKGQA \citep{saxena2020embedkgqa} & 66.6 & 53.2 \\
+EmbedKGQA \citep{saxena2020embedkgqa} & 66.6 & 53.2$^\ast$ \\
 TransferNet \citep{shi2021transfernet} & 71.4 & 52.4 \\
-LSRL (as reported by \citealp{xie2022gfc}) & 72.9 & 58.8 \\
+LSRL (as reported by \citealp{xie2022gfc}) & 72.9 & 58.8$^\ddagger$ \\
 BeamQA \citep{atif2023beamqa} & 73.4 & -- \\
 ReaRev \citep{mavromatis2022rearev} & 76.4 & -- \\
-GFC \citep{xie2022gfc} & 76.8 & 59.5 \\
+GFC \citep{xie2022gfc} & 76.8 & 59.5$^\ast$ \\
 UniKGQA \citep{jiang2023unikgqa} & 77.2 & -- \\
 CBR-iKB \citep{thai2022cbrikb} & 78.3 & -- \\
 \bottomrule
 \end{tabular}
 \caption{WebQSP Hits@1. $^\dagger$The development set rejects completion on the full graph (79.6
-against 81.4), so the full-graph system is the row above. Half-graph splits may differ between
-papers; ours is BeamQA's.}
+against 81.4), so the full-graph system is the row above. $^\ast$Same half graph as ours (EmbedKGQA's;
+EmbedKGQA reports on 1,596 test questions). $^\ddagger$LSRL's own 50\% deletion, not comparable.}
 \label{tab:main}
 \end{table}
 
@@ -204,7 +211,7 @@ completion. The dotted line marks what the same system answers on the full graph
 \paragraph{Full system.} Table~\ref{tab:main} and Figure~\ref{fig:cut} show the effect in the full
 system. Every setting is chosen on the development set ($\gamma_{\text{rule}}=1$, $\gamma=0.3$). On the half graph,
 Hits@1 rises from 58.4 to 62.4 [60.0, 64.6]: 119 questions are fixed and 54 broken (McNemar
-$p=9\times10^{-7}$), and Hits@3 goes from 66.3 to 70.1. Cut questions answered rise from 102 to 177 (430 on the full graph), at a
+$p=9\times10^{-7}$), and Hits@3 goes from 66.3 to 70.1. Cut questions answered rise from 102 to 177 (431 on the full graph), at a
 cost of 12 intact questions. The hybrid without the reranker gains as much (56.1 to 59.5, $p=6\times10^{-7}$),
 so reranking and completion add up. The development set now trusts typed predictions thirty times more
 than untyped ones ($\gamma=0.3$ against $0.01$).
@@ -256,18 +263,86 @@ benchmarks 14 points apart. Published half-MetaQA results describe their split o
 triples, so we do not compare against them. We suggest reporting the share of cut questions and
 whether directions are deleted together.
 
-\section{A small LLM as path selector}
+\section{Crucial-triple deletion: comparing with LLM agents}
+\label{sec:ikg}
+
+LLM-based systems are evaluated under a different protocol. Generate-on-Graph (GoG)
+\citep{xu2024gog} samples 1,000 WebQSP test questions and deletes 20--80\% of their \emph{crucial}
+triples, those on the gold SPARQL paths, together with every other relation between the same two
+entities; GoG, ToG \citep{sun2024tog} and StructGPT \citep{jiang2023structgpt} with GPT-3.5 are
+reported on the released files. We apply the same deletions to the full graph (79\% of the listed
+triples are in it), for all 1,000 questions at once, and run the system with the half graph's
+development configuration and one-hop rules mined from each reduced graph. Link prediction is off:
+ComplEx was trained on the complete graph and would leak the deleted triples. We score by GoG's
+criterion (case-insensitive containment of a gold name) on the system's first answer.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccc}
+\toprule
+crucial triples deleted & 0\% & 20\% & 40\% & 60\% & 80\% \\
+\midrule
+questions affected & 0 & 497 & 673 & 844 & 922 \\
+\textbf{this work} & \textbf{82.3} & \textbf{72.1} & 63.6 & 50.9 & 39.8 \\
+\quad strict id match & 80.8 & 69.9 & 61.3 & 48.2 & 35.9 \\
+GoG (GPT-3.5) & 78.7 & 70.8 & \textbf{66.6} & \textbf{62.6} & \textbf{56.5} \\
+ToG (GPT-3.5) & 76.9 & 70.3 & 61.4 & 60.6 & 55.9 \\
+StructGPT (GPT-3.5) & 76.0 & 67.8 & 60.1 & 51.7 & 43.7 \\
+\bottomrule
+\end{tabular}
+\caption{GoG's incomplete WebQSP graphs (1,000 questions). LLM rows are quoted from
+\citet{xu2024gog}.}
+\label{tab:ikg}
+\end{table}
+
+Table~\ref{tab:ikg} shows the system ahead of all three agents up to 20\% deletion, level with ToG
+at 40\%, and 12--17 points behind GoG at 60--80\%. This is the MetaQA result again. Deleting every
+edge between an affected pair, in both directions, removes by construction the redundancy that the
+rules exploit; what is deleted can only come back from outside the graph.
+
+\section{LLMs: selector or reader?}
 \label{sec:llm}
 
-We give Qwen3-1.7B \citep{qwen2025qwen3} the question and the reranker's ten best paths, labelled
-A--J, and read its log-probabilities for the ten letters. The model runs zero-shot in float16 on the
-laptop's GPU, at about a minute per 285 questions. The ten paths contain a gold path for 95.8\% of
-the test questions. On the full graph, the LLM's first choice is a gold path for 41.4\% of
-questions, against 64.7\% for the reranker. It answers 54.5 against the reranker's 72.4 on the same
-shortlist ($p=5\times10^{-44}$). A mixture tuned on the development set reaches 72.9, which is not a
-significant gain ($p=0.31$). On the half graph the gap is similar (56.2 against 42.1), and the
-development set gives the model zero weight in the mixture. A small cross-encoder trained on 2,800 questions beats a general model
-77 times its size that has never seen Freebase relation names.
+\paragraph{Selector.} We give Qwen3-1.7B \citep{qwen2025qwen3} the question and the reranker's ten
+best paths, labelled A--J, and read its log-probabilities for the letters (zero-shot, float16, on the
+laptop's GPU). The ten paths contain a gold path for 95.8\% of test questions, but the model's first
+choice is a gold path for 41.4\%, against 64.7\% for the reranker, and it answers 54.5 against 72.4
+on the same shortlist ($p=5\times10^{-44}$). A mixture tuned on the development set adds nothing
+significant. A cross-encoder trained on 2,800 questions beats a general model 77 times its size.
+
+\paragraph{Reader.} We then give Qwen3-8B (4-bit, MLX, greedy) the question and the system's
+evidence: the reranker's five best paths, each with up to ten named entities it reaches over observed
+edges. In \emph{retrieval} mode the model must answer from the facts; in \emph{fill-gaps} mode it is
+told the graph is incomplete and may use its own knowledge, which is GoG's idea without the agent
+loop. Answers are compared by name with the system's, whose Freebase ids we map to names (99.3\% of
+gold answers have one).
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & full & half & half (len.) & IKG-40 \\
+\midrule
+this work & 78.4 & 62.4 & 63.2 & 63.6 \\
+Qwen3-8B, closed book & 30.8 & 30.8 & 43.4 & 44.4 \\
+Qwen3-8B, retrieval & \textbf{79.1} & \textbf{62.8} & 67.4 & 72.3 \\
+Qwen3-8B, fill gaps & 78.8 & 62.5 & \textbf{67.6} & \textbf{73.4} \\
+GoG (GPT-3.5) & -- & -- & -- & 66.6 \\
+GoG (Llama3-70B) & -- & -- & -- & 74.4 \\
+\bottomrule
+\end{tabular}
+\caption{Qwen3-8B reading the system's evidence. Full and half graph: 1,639 questions, first answer by
+exact name match (half also by lenient match). IKG-40: GoG's criterion; GoG rows from \citet{xu2024gog}.}
+\label{tab:reader}
+\end{table}
+
+Table~\ref{tab:reader} gives the results. On both graphs the reader matches the system by exact
+match (half: $p=0.76$ and $0.96$; full: $p=0.54$ and $0.73$) and leads by 2--4 points leniently. The two fail on different questions:
+fill gaps answers 197 cut questions against the system's 178 but loses intact ones, and one of the
+two is right on 74.9\% of questions. Under GoG's 40\% deletion, the 8B reader scores 73.4, above GoG
+with GPT-3.5 (66.6) and level with GoG with Llama3-70B (74.4); closed book it scores 44.4. Where the
+graph has lost its evidence, what helps is a model that knows the missing facts, given a good
+retriever; on this benchmark that does not need an agent loop.
 
 \section{Conclusion}
 
@@ -275,10 +350,13 @@ Splitting incomplete-graph KGQA questions into intact and cut shows that the who
 comes from cut questions, and that the incomplete graph often still holds their evidence. Rules
 mined from the graph itself recover it cheaply and set a new non-LLM result on WebQSP's half graph.
 Whether a benchmark leaves such evidence depends on how it deletes triples, which current protocols
-do not report. The 670 deleted WebQSP edges with no surviving trace, and the 133 questions that fail
+do not report: deleting whole entity pairs, as Generate-on-Graph does, leaves nothing for rules to
+find, and there a small language model reading the same evidence recovers what the graph lost. The 670 deleted WebQSP edges with no surviving trace, and the 133 questions that fail
 even with gold paths because they carry constraints, are what remains.
 
-\paragraph{Limitations.} The topic entity is given. WebQSP's labels are noisy. We use one split per
+\paragraph{Limitations.} The topic entity is given. WebQSP's labels are noisy. LLM-agent numbers
+are quoted, not rerun, and are scored on their whole response rather than a first answer; the 8B
+model may have seen WebQSP's facts in training; its closed-book scores show how much it recalls unaided. We use one split per
 setting and samples of MetaQA's test sets. The fusion weights are tuned by cross-validation on the
 test set, as in our earlier work; every other setting comes from the development set.
 

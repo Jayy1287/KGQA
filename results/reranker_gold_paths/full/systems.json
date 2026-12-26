@@ -3,6 +3,9 @@
   "test_questions": 1639,
   "dev_questions": 285,
   "beam": 20,
+  "candidates": "full_gold",
+  "rules": 0,
+  "typed": false,
   "path_accuracy": {
     "reranker": {
       "gold_in_top1": 0.6632,
@@ -185,10 +188,10 @@
         "hits@3": 0.6229
       },
       "reranker": {
-        "hits@1": 0.7431,
+        "hits@1": 0.7437,
         "ci95": [
-          0.7218,
-          0.7639
+          0.7224,
+          0.7645
         ],
         "hits@3": 0.8389
       },
@@ -288,14 +291,14 @@
       "p": 4.45e-10
     },
     "discounted: beamqa vs reranker": {
-      "only_first": 89,
+      "only_first": 88,
       "only_second": 90,
-      "p": 1.0
+      "p": 0.94
     },
     "discounted: hybrid_beamqa_sparql vs reranker": {
-      "only_first": 87,
+      "only_first": 86,
       "only_second": 82,
-      "p": 0.758
+      "p": 0.817
     },
     "discounted: beamqa vs reranker_beamqa": {
       "only_first": 22,
@@ -439,5 +442,6 @@
         "w1=0.5 w2=0.1"
       ]
     }
-  }
+  },
+  "by_group": {}
 }

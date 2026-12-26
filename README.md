@@ -83,8 +83,8 @@ rise from 102 to 177 of 558.
 | Hits@1 | Full graph | Half graph |
 |---|---|---|
 | Best system above | 74.6 | 55.4 |
-| Reranker alone | 75.7 | 56.7 |
-| Reranker + BeamQA's paths + SPARQL | **77.8** | 58.4 |
+| Reranker alone | 75.8 | 56.8 |
+| Reranker + BeamQA's paths + SPARQL | **78.0** | 58.4 |
 | + rule completion and typed link prediction | – | **62.4** |
 
 On the full graph the development set rejects completion, so the full-graph system stays as it was.
@@ -92,12 +92,20 @@ On the full graph the development set rejects completion, so the full-graph syst
 ![Hits@1 of the reranker systems](research/figures/systems.png)
 
 That is level with the strongest published systems that use no large language model on the full
-graph (UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3), and above them on the half graph (LSRL 58.8, GFC 59.5).
+graph (UniKGQA 77.2, GFC 76.8, CBR-iKB 78.3), and above them on the half graph: 62.4 against GFC's 59.5
+on the same graph (LSRL's 58.8 is on its own 50% split).
 
 - **MetaQA.** The same pipeline reaches 98.5 on the full MetaQA graph. On two half graphs with the same
   deletion rate it shows when completion can work: with directed edges removed independently, rules add
   6.1 points (70.3 → 76.4); with whole facts removed there is nothing left to infer from, and they add
   nothing. Reranker: [sanjayrajakumar/kgqa-path-reranker-metaqa](https://huggingface.co/sanjayrajakumar/kgqa-path-reranker-metaqa).
+- **Generate-on-Graph's incomplete graphs.** Under GoG's protocol, which deletes every edge between the
+  entities of a crucial triple, the system leads the GPT-3.5 agents (GoG, ToG, StructGPT) up to 20%
+  deletion and falls behind from 60%: there is nothing left in the graph for rules to recover.
+- **An 8B model reading the evidence.** Qwen3-8B in 4-bit, given the reranker's five best paths and the
+  entities they reach, ties the system on both WebQSP graphs (79.1 against 78.4 full, 62.8 against 62.4
+  half, by exact name) and fails on different questions. At GoG's 40% deletion it scores 73.4, above GoG
+  with GPT-3.5 (66.6) and level with GoG with Llama3-70B (74.4).
 - **A small language model.** Qwen3-1.7B, asked zero-shot to choose among the reranker's ten best paths,
   answers 54.5 against the reranker's 72.4 on the same shortlist, and mixing the two does not help
   significantly.

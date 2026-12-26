@@ -15,13 +15,13 @@ The WebQSP test set has 1,639 questions unless noted. CWQ has 3,531 test questio
 | KV-Mem | 2016 | No | 46.7 (34.5) | 18.4 (15.7) | WebQSP KG-50: 32.7 | RoG Tab.1 https://arxiv.org/html/2310.01061 ; EmbedKGQA Tab.3 (PDF) |
 | GraftNet | EMNLP 2018 | No | 66.4 (60.4) | 36.8 (32.7) | WebQSP KG-50: 48.2 | RoG Tab.1; EmbedKGQA Tab.3 |
 | PullNet | EMNLP 2019 | No | 68.1 | 45.9 | WebQSP KG-50: 50.1 (51.9 with text) | EmbedKGQA Tab.3 https://aclanthology.org/2020.acl-main.412.pdf |
-| **EmbedKGQA** | ACL 2020 | No (RoBERTa + ComplEx) | **66.6** | 45.9 (RoG table) / 44.7 (ChatKBQA table) / 32.0 (SR table) | **WebQSP KG-50: 53.2** | https://aclanthology.org/2020.acl-main.412.pdf (Tab.3) |
+| **EmbedKGQA** | ACL 2020 | No (RoBERTa + ComplEx) | **66.6** | 45.9 (RoG table) / 44.7 (ChatKBQA table) / 32.0 (SR table) | **WebQSP KG-50: 53.2** (on 1,596 test questions) | https://aclanthology.org/2020.acl-main.412.pdf (Tab.3) |
 | NSM | WSDM 2021 (venue not verified) | No (GNN) | 68.7 (62.8) | 47.6 (42.4) | – | RoG Tab.1 |
 | NSM+h | 2021 | No | 74.3 (67.4) | 48.8 (44.0) | – | GNN-RAG Tab.2 https://arxiv.org/html/2405.20139 |
 | TransferNet | EMNLP 2021 (venue not verified) | No | 71.4 | 48.6 | WebQSP KG-50: 52.4 | GFC Tab.3 https://aclanthology.org/2022.emnlp-main.578.pdf |
 | SR+NSM (+E2E) | ACL 2022 | No (RoBERTa retriever + NSM) | 68.9 (64.1) / E2E 69.5 (64.1) | 50.2 (47.1) / 49.3 (46.3) | – | https://arxiv.org/pdf/2202.13296 (Tab.2) |
 | KGT5 | ACL 2022 | No (T5-small, 60M, trained from scratch) | 56.1 (full-KG pretraining) | 36.5 | WebQSP 50%: **50.5** (on a different split, see §2) | https://arxiv.org/pdf/2203.10321 (Tab.4, Tab.7) |
-| LSRL | 2022 | No | 72.9 | – | WebQSP KG-50: 58.8 | GFC Tab.3 |
+| LSRL | 2022 | No | 72.9 | – | WebQSP KG-50: 58.8 (its own 50% deletion inside GraftNet subgraphs, not EmbedKGQA's half KG) | GFC Tab.3 |
 | **GFC** | EMNLP 2022 | No | **76.8** | – | **WebQSP KG-50: 59.5** (EmbedKGQA's half-KG) | https://aclanthology.org/2022.emnlp-main.578.pdf (Tab.3) |
 | CBR-iKB | arXiv 2022 | No (case-based reasoning, DistilRoBERTa retriever, ComplEx) | 78.3 | – | WebQSP "half": 70.0, on its own **per-question** split | https://arxiv.org/pdf/2204.08554 (Tab.2) |
 | BiNet (joint KGC+QA) | KDD 2022 | No | – | – | WebQSP 50%: 49.4; 30%-KG: 40.5 | https://par.nsf.gov/servlets/purl/10380839 (Tab.3, Tab.5) |
@@ -60,7 +60,7 @@ The WebQSP test set has 1,639 questions unless noted. CWQ has 3,531 test questio
 - **Without an LLM** (models of 1B parameters or less):
   - In the classic table, the best are CBR-iKB at 78.3 (arXiv only), UniKGQA 77.2, GFC 76.8, ReaRev 76.4, and NSM+h 74.3. BeamQA reports 73.4 (oracle entity linking).
   - DecAF (82.1) uses a 3B FiD reader.
-- **Our system** sits at 70.6–74.6 H@1 on the full KG. That is in the BeamQA/QGG/NSM+h band (73–74), about 2–4 points below UniKGQA/ReaRev/GFC, and about 8–20 points below LLM systems.
+- **The report's system** sat at 70.6–74.6 H@1 on the full KG: in the BeamQA/QGG/NSM+h band (73–74), about 2–4 points below UniKGQA/ReaRev/GFC, and about 8–20 points below LLM systems. The reranker system of RESEARCH.md reaches 78.0, level with the strongest non-LLM systems.
 
 ---
 
@@ -80,7 +80,7 @@ The WebQSP test set has 1,639 questions unless noted. CWQ has 3,531 test questio
 
   Restricting candidates to the 2-hop neighbourhood **helps on the full KG but hurts on KG-50**. That is the same pattern we see with ComplEx on and off.
 - **MetaQA KG-50** (EmbedKGQA Table 2): 1-hop 83.9, 2-hop 91.8, 3-hop 70.3.
-- **Later results on the same EmbedKGQA-preprocessed half KG** (GFC Table 3, https://aclanthology.org/2022.emnlp-main.578.pdf), Full / KG-50:
+- **Results tabulated with EmbedKGQA's half KG** (GFC Table 3, https://aclanthology.org/2022.emnlp-main.578.pdf), Full / KG-50. GFC runs on EmbedKGQA's `fbwq_half`; the KVMemNN, GRAFT-Net, PullNet and LSRL rows come from those papers' own 50% deletions, so only EmbedKGQA and GFC are on the same graph:
   - KVMemNN: 46.7 / 32.7
   - GRAFT-Net: 67.8 / 48.2
   - PullNet: 68.1 / 50.3
@@ -138,7 +138,7 @@ The WebQSP test set has 1,639 questions unless noted. CWQ has 3,531 test questio
 - **El Khatib, CIKM 2025 "Reasoning over Incomplete Knowledge Graphs"** (abstract via OpenAlex, doi 10.1145/3746252.3761657) proposes "integrating link prediction tools" into LLM-KGQA pipelines.
 
 **Takeaway for us.**
-- Our ~53–55 H@1 on half-KG WebQSP is roughly level with EmbedKGQA (53.2) and TransferNet (52.4), and below LSRL (58.8) and GFC (59.5), *if* our split is EmbedKGQA's.
+- Our half graph **is** EmbedKGQA's: every one of our 3,228,001 triples (2,872,879 real edges plus 355,122 `noop` self-loops) is in GFC's released `fbwq_half/train.txt`, which has one more, its first line, so the comparison with GFC (59.5) is same-split. Our system reaches 62.4 there with rule completion (RESEARCH.md §4). LSRL's 58.8 is on a different split.
 - The literature has no agreed half-KG split, and nobody reports how many questions actually lose their gold path.
 
 ---

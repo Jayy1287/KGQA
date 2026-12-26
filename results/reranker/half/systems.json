@@ -3,6 +3,9 @@
   "test_questions": 1639,
   "dev_questions": 285,
   "beam": 20,
+  "candidates": "half",
+  "rules": 0,
+  "typed": false,
   "path_accuracy": {
     "reranker": {
       "gold_in_top1": 0.6473,
@@ -185,10 +188,10 @@
         "hits@3": 0.4753
       },
       "reranker": {
-        "hits@1": 0.5674,
+        "hits@1": 0.568,
         "ci95": [
-          0.543,
-          0.5906
+          0.5436,
+          0.5912
         ],
         "hits@3": 0.6589
       },
@@ -201,18 +204,18 @@
         "hits@3": 0.6217
       },
       "reranker_beamqa": {
-        "hits@1": 0.579,
+        "hits@1": 0.5796,
         "ci95": [
-          0.554,
-          0.6022
+          0.5546,
+          0.6028
         ],
         "hits@3": 0.6608
       },
       "reranker_sparql": {
-        "hits@1": 0.5772,
+        "hits@1": 0.5754,
         "ci95": [
-          0.5534,
-          0.5998
+          0.5509,
+          0.5985
         ],
         "hits@3": 0.6614
       },
@@ -288,24 +291,24 @@
       "p": 2.45e-18
     },
     "discounted: beamqa vs reranker": {
-      "only_first": 68,
+      "only_first": 67,
       "only_second": 87,
-      "p": 0.148
+      "p": 0.125
     },
     "discounted: hybrid_beamqa_sparql vs reranker": {
-      "only_first": 77,
+      "only_first": 76,
       "only_second": 88,
-      "p": 0.436
+      "p": 0.39
     },
     "discounted: beamqa vs reranker_beamqa": {
-      "only_first": 34,
+      "only_first": 33,
       "only_second": 72,
-      "p": 0.000285
+      "p": 0.000178
     },
     "discounted: hybrid_beamqa_sparql vs reranker_beamqa": {
-      "only_first": 49,
+      "only_first": 48,
       "only_second": 79,
-      "p": 0.0101
+      "p": 0.00752
     },
     "discounted: beamqa vs reranker_beamqa_sparql": {
       "only_first": 31,
@@ -418,16 +421,16 @@
         "w=0.9"
       ],
       "reranker_beamqa": [
+        "w=0.3",
         "w=0.4",
-        "w=0.4",
-        "w=0.4",
+        "w=0.3",
         "w=0.4",
         "w=0.3"
       ],
       "reranker_sparql": [
         "w=0.3",
         "w=0.3",
-        "w=0.3",
+        "w=0.2",
         "w=0.3",
         "w=0.3"
       ],
@@ -439,5 +442,6 @@
         "w1=0.3 w2=0.1"
       ]
     }
-  }
+  },
+  "by_group": {}
 }
