@@ -153,8 +153,46 @@ def metaqa():
     save(fig, "metaqa")
 
 
+# Generate-on-Graph (Xu et al., EMNLP 2024), Table 2: WebQSP Hits@1 with GPT-3.5, by share of crucial triples
+# deleted (0 = complete graph). Their criterion: the reply contains a gold name or is contained in one.
+GOG_TABLE2 = {"GoG": [78.7, 70.8, 66.6, 62.6, 56.5], "ToG": [76.9, 70.3, 61.4, 60.6, 55.9],
+              "StructGPT": [76.0, 67.8, 60.1, 51.7, 43.7]}
+
+
+def ikg():
+    """Our system (no LLM) against GPT-3.5-based systems on GoG's incomplete graphs, GoG's criterion."""
+    gog = json.loads(Path("results/llm_baselines/results.json").read_text())["gog"]
+    ratios = ["0", "0.2", "0.4", "0.6", "0.8"]
+    x = [0, 20, 40, 60, 80]
+    ours = [100 * gog[f"IKG-{r}"]["system"]["gog_top1"] for r in ratios]
+    series = [("GoG + GPT-3.5", GOG_TABLE2["GoG"], BLUE, "s"), ("ToG + GPT-3.5", GOG_TABLE2["ToG"], "#00b894", "^"),
+              ("StructGPT + GPT-3.5", GOG_TABLE2["StructGPT"], "#6a4ce2", "D"),
+              ("This work (22M reranker, no LLM)", ours, ORANGE, "o")]
+    fig, ax = plt.subplots(figsize=(6.2, 3.3))
+    for label, values, colour, marker in series:
+        mine = label.startswith("This work")
+        ax.plot(x, values, color=colour, lw=2.4 if mine else 1.6, marker=marker, ms=6 if mine else 5,
+                markeredgecolor="white", markeredgewidth=1, label=label, zorder=3 if mine else 2)
+    ends = sorted(((values[-1], label.split(" (")[0].replace(" + GPT-3.5", "")) for label, values, _, _ in series))
+    placed = []
+    for value, label in ends:  # end labels, nudged apart
+        y = max(value, placed[-1] + 3.2) if placed else value
+        placed.append(y)
+        ax.annotate(label, (80, value), xytext=(86, y), textcoords="data", va="center", fontsize=8.5, color=INK,
+                    annotation_clip=False)
+    ax.set_xticks(x, ["complete", "20%", "40%", "60%", "80%"])
+    ax.set_xlim(-4, 84)
+    ax.set_xlabel("crucial triples deleted (GoG protocol, 1,000 WebQSP test questions)")
+    ax.set_ylabel("Hits@1 (%)")
+    ax.grid(axis="y", color="#e6e6e6", lw=0.7)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, fontsize=8.5, loc="lower left")
+    save(fig, "ikg")
+
+
 if __name__ == "__main__":
     systems()
     half_graph()
     cut_recovery()
     metaqa()
+    ikg()

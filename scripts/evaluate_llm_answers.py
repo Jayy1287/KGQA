@@ -12,6 +12,12 @@ id) is replaced by its name. Two criteria:
 
 Intact and cut come from results/analysis/cut.json. Paired McNemar tests compare each LLM run with
 the system on the same graph, and "either" counts questions that at least one of the two answers.
+
+With --gog, the Generate-on-Graph settings (results/ikg, from evaluate_ikg.py) are scored as well,
+against GoG's own answer names and also with GoG's criterion (src/evaluate.py in their repository):
+correct if the lower-cased reply contains a gold name or is contained in one, as plain substrings.
+GoG applies it to all of a reply's answers joined together ("gog_all"); "gog_top1" applies it to
+the first answer only, which is what the system's Hits@1 corresponds to.
 """
 import argparse
 import json
@@ -49,6 +55,42 @@ def lenient(prediction, gold):
     return False
 
 
+def gog_match(response, answers):
+    """GoG's exact_match: plain substring containment either way, lower-cased."""
+    response = response.strip().lower()
+    return any(response == a.strip().lower() or response in a.strip().lower() or a.strip().lower() in response
+               for a in answers)
+
+
+def score_gog(args, names):
+    out = {}
+    for path in sorted(args.ikg.glob("predictions_*.jsonl")):
+        ratio = path.stem.split("_")[1]
+        samples = json.loads((args.gog / f"data_with_ct_{ratio}.json").read_text())
+        gold = [s["answer"] for s in samples]
+        system = [json.loads(x) for x in open(path, encoding="utf-8")]
+        runs = {"system": [[names.get(a, a) for a in r["answers"][:1]] for r in system]}
+        for mode in ("closed_book", "retrieval", "fill_gaps"):
+            f = args.runs / "qwen3-8b_closed_book.jsonl" if mode == "closed_book" else \
+                args.ikg / f"qwen3-8b_{mode}_{ratio}.jsonl"
+            if not f.exists():
+                continue
+            rows = [json.loads(x) for x in open(f, encoding="utf-8")]
+            if mode == "closed_book":  # answered once for every test question
+                rows = [rows[r["test_index"]] for r in system] if len(rows) == 1639 else []
+            if len(rows) == len(system):
+                runs[mode] = [r["answers"] for r in rows]
+        result = {"questions": len(system), "system_strict_id_match": round(mean([r["correct"] for r in system]), 4)}
+        for run, answers in runs.items():
+            result[run] = {
+                "exact": round(mean([bool(a) and exact(a[0], g) for a, g in zip(answers, gold)]), 4),
+                "gog_top1": round(mean([bool(a) and gog_match(a[0], g) for a, g in zip(answers, gold)]), 4),
+                "gog_all": round(mean([bool(a) and gog_match(" ".join(a), g) for a, g in zip(answers, gold)]), 4)}
+        out[f"IKG-{ratio}"] = result
+        print(f"IKG-{ratio}", json.dumps({k: v for k, v in result.items() if k != "questions"}))
+    return out
+
+
 def score(hits, status):
     low, high = bootstrap_ci(hits)
     groups = {g: sum(h for h, s in zip(hits, status) if s == g) for g in ("intact", "cut", "unreachable")}
@@ -61,6 +103,8 @@ def main():
     p.add_argument("--names", type=Path, required=True)
     p.add_argument("--runs", type=Path, default=Path("results/llm_baselines"))
     p.add_argument("--cut", type=Path, default=Path("results/analysis/cut.json"))
+    p.add_argument("--ikg", type=Path, default=Path("results/ikg"))
+    p.add_argument("--gog", type=Path, help="folder with GoG's data_with_ct_<p>.json: also score those settings")
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
 
@@ -102,6 +146,8 @@ def main():
         print(graph, json.dumps({c: {r: v["hits@1"] for r, v in out[c].items()} for c in ("exact", "lenient")}))
     named = mean([all(a in names or not a.startswith(("m.", "g.")) for a in q.answers) for q in questions])
     results["gold_answers_named"] = round(named, 4)
+    if args.gog:
+        results["gog"] = score_gog(args, names)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2) + "\n")
 

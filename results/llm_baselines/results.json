@@ -1,0 +1,460 @@
+{
+  "questions": 1639,
+  "graphs": {
+    "full": {
+      "system_strict_id_match": {
+        "hits@1": 0.7804,
+        "ci95": [
+          0.7596,
+          0.7993
+        ],
+        "intact": 841,
+        "cut": 431,
+        "unreachable": 7
+      },
+      "exact": {
+        "system": {
+          "hits@1": 0.784,
+          "ci95": [
+            0.7633,
+            0.8029
+          ],
+          "intact": 846,
+          "cut": 432,
+          "unreachable": 7
+        },
+        "closed_book": {
+          "hits@1": 0.3075,
+          "ci95": [
+            0.2849,
+            0.3295
+          ],
+          "intact": 332,
+          "cut": 158,
+          "unreachable": 14,
+          "vs_system": {
+            "only_system": 852,
+            "only_llm": 71,
+            "p": 7.72e-171
+          },
+          "either_with_system": {
+            "hits@1": 0.8273,
+            "ci95": [
+              0.8084,
+              0.8444
+            ],
+            "intact": 878,
+            "cut": 458,
+            "unreachable": 20
+          }
+        },
+        "retrieval": {
+          "hits@1": 0.7907,
+          "ci95": [
+            0.77,
+            0.809
+          ],
+          "intact": 824,
+          "cut": 454,
+          "unreachable": 18,
+          "vs_system": {
+            "only_system": 129,
+            "only_llm": 140,
+            "p": 0.542
+          },
+          "either_with_system": {
+            "hits@1": 0.8694,
+            "ci95": [
+              0.8523,
+              0.8847
+            ],
+            "intact": 912,
+            "cut": 494,
+            "unreachable": 19
+          }
+        },
+        "fill_gaps": {
+          "hits@1": 0.7883,
+          "ci95": [
+            0.7669,
+            0.8066
+          ],
+          "intact": 811,
+          "cut": 459,
+          "unreachable": 22,
+          "vs_system": {
+            "only_system": 151,
+            "only_llm": 158,
+            "p": 0.733
+          },
+          "either_with_system": {
+            "hits@1": 0.8804,
+            "ci95": [
+              0.8639,
+              0.8957
+            ],
+            "intact": 919,
+            "cut": 501,
+            "unreachable": 23
+          }
+        }
+      },
+      "lenient": {
+        "system": {
+          "hits@1": 0.7889,
+          "ci95": [
+            0.7688,
+            0.8072
+          ],
+          "intact": 850,
+          "cut": 436,
+          "unreachable": 7
+        },
+        "closed_book": {
+          "hits@1": 0.4344,
+          "ci95": [
+            0.41,
+            0.4582
+          ],
+          "intact": 484,
+          "cut": 205,
+          "unreachable": 23,
+          "vs_system": {
+            "only_system": 685,
+            "only_llm": 104,
+            "p": 1.14e-105
+          },
+          "either_with_system": {
+            "hits@1": 0.8523,
+            "ci95": [
+              0.834,
+              0.8688
+            ],
+            "intact": 898,
+            "cut": 472,
+            "unreachable": 27
+          }
+        },
+        "retrieval": {
+          "hits@1": 0.8103,
+          "ci95": [
+            0.7901,
+            0.8286
+          ],
+          "intact": 848,
+          "cut": 459,
+          "unreachable": 21,
+          "vs_system": {
+            "only_system": 113,
+            "only_llm": 148,
+            "p": 0.0351
+          },
+          "either_with_system": {
+            "hits@1": 0.8792,
+            "ci95": [
+              0.8627,
+              0.8944
+            ],
+            "intact": 923,
+            "cut": 496,
+            "unreachable": 22
+          }
+        },
+        "fill_gaps": {
+          "hits@1": 0.809,
+          "ci95": [
+            0.7883,
+            0.8273
+          ],
+          "intact": 835,
+          "cut": 462,
+          "unreachable": 29,
+          "vs_system": {
+            "only_system": 131,
+            "only_llm": 164,
+            "p": 0.0623
+          },
+          "either_with_system": {
+            "hits@1": 0.889,
+            "ci95": [
+              0.8731,
+              0.903
+            ],
+            "intact": 926,
+            "cut": 501,
+            "unreachable": 30
+          }
+        }
+      }
+    },
+    "half": {
+      "system_strict_id_match": {
+        "hits@1": 0.6236,
+        "ci95": [
+          0.5998,
+          0.6455
+        ],
+        "intact": 838,
+        "cut": 177,
+        "unreachable": 7
+      },
+      "exact": {
+        "system": {
+          "hits@1": 0.6242,
+          "ci95": [
+            0.5998,
+            0.6467
+          ],
+          "intact": 838,
+          "cut": 178,
+          "unreachable": 7
+        },
+        "closed_book": {
+          "hits@1": 0.3075,
+          "ci95": [
+            0.2849,
+            0.3295
+          ],
+          "intact": 332,
+          "cut": 158,
+          "unreachable": 14,
+          "vs_system": {
+            "only_system": 677,
+            "only_llm": 158,
+            "p": 3.27e-77
+          },
+          "either_with_system": {
+            "hits@1": 0.7206,
+            "ci95": [
+              0.698,
+              0.7419
+            ],
+            "intact": 888,
+            "cut": 273,
+            "unreachable": 20
+          }
+        },
+        "retrieval": {
+          "hits@1": 0.6284,
+          "ci95": [
+            0.6052,
+            0.651
+          ],
+          "intact": 842,
+          "cut": 173,
+          "unreachable": 15,
+          "vs_system": {
+            "only_system": 182,
+            "only_llm": 189,
+            "p": 0.755
+          },
+          "either_with_system": {
+            "hits@1": 0.7395,
+            "ci95": [
+              0.7181,
+              0.7596
+            ],
+            "intact": 930,
+            "cut": 263,
+            "unreachable": 19
+          }
+        },
+        "fill_gaps": {
+          "hits@1": 0.6254,
+          "ci95": [
+            0.601,
+            0.6492
+          ],
+          "intact": 810,
+          "cut": 197,
+          "unreachable": 18,
+          "vs_system": {
+            "only_system": 203,
+            "only_llm": 205,
+            "p": 0.961
+          },
+          "either_with_system": {
+            "hits@1": 0.7492,
+            "ci95": [
+              0.7273,
+              0.7688
+            ],
+            "intact": 926,
+            "cut": 281,
+            "unreachable": 21
+          }
+        }
+      },
+      "lenient": {
+        "system": {
+          "hits@1": 0.6321,
+          "ci95": [
+            0.6077,
+            0.6541
+          ],
+          "intact": 843,
+          "cut": 186,
+          "unreachable": 7
+        },
+        "closed_book": {
+          "hits@1": 0.4344,
+          "ci95": [
+            0.41,
+            0.4582
+          ],
+          "intact": 484,
+          "cut": 205,
+          "unreachable": 23,
+          "vs_system": {
+            "only_system": 537,
+            "only_llm": 213,
+            "p": 4.08e-33
+          },
+          "either_with_system": {
+            "hits@1": 0.7621,
+            "ci95": [
+              0.7407,
+              0.7822
+            ],
+            "intact": 909,
+            "cut": 313,
+            "unreachable": 27
+          }
+        },
+        "retrieval": {
+          "hits@1": 0.6736,
+          "ci95": [
+            0.6498,
+            0.6968
+          ],
+          "intact": 875,
+          "cut": 202,
+          "unreachable": 27,
+          "vs_system": {
+            "only_system": 152,
+            "only_llm": 220,
+            "p": 0.000497
+          },
+          "either_with_system": {
+            "hits@1": 0.7663,
+            "ci95": [
+              0.745,
+              0.7865
+            ],
+            "intact": 937,
+            "cut": 289,
+            "unreachable": 30
+          }
+        },
+        "fill_gaps": {
+          "hits@1": 0.676,
+          "ci95": [
+            0.6522,
+            0.6986
+          ],
+          "intact": 853,
+          "cut": 224,
+          "unreachable": 31,
+          "vs_system": {
+            "only_system": 167,
+            "only_llm": 239,
+            "p": 0.000412
+          },
+          "either_with_system": {
+            "hits@1": 0.7779,
+            "ci95": [
+              0.7566,
+              0.7974
+            ],
+            "intact": 936,
+            "cut": 306,
+            "unreachable": 33
+          }
+        }
+      }
+    }
+  },
+  "gold_answers_named": 0.9933,
+  "gog": {
+    "IKG-0.2": {
+      "questions": 1000,
+      "system_strict_id_match": 0.699,
+      "system": {
+        "exact": 0.713,
+        "gog_top1": 0.721,
+        "gog_all": 0.721
+      },
+      "closed_book": {
+        "exact": 0.32,
+        "gog_top1": 0.444,
+        "gog_all": 0.523
+      }
+    },
+    "IKG-0.4": {
+      "questions": 1000,
+      "system_strict_id_match": 0.613,
+      "system": {
+        "exact": 0.628,
+        "gog_top1": 0.636,
+        "gog_all": 0.636
+      },
+      "closed_book": {
+        "exact": 0.32,
+        "gog_top1": 0.444,
+        "gog_all": 0.523
+      },
+      "retrieval": {
+        "exact": 0.693,
+        "gog_top1": 0.723,
+        "gog_all": 0.798
+      },
+      "fill_gaps": {
+        "exact": 0.696,
+        "gog_top1": 0.734,
+        "gog_all": 0.804
+      }
+    },
+    "IKG-0.6": {
+      "questions": 1000,
+      "system_strict_id_match": 0.482,
+      "system": {
+        "exact": 0.5,
+        "gog_top1": 0.509,
+        "gog_all": 0.509
+      },
+      "closed_book": {
+        "exact": 0.32,
+        "gog_top1": 0.444,
+        "gog_all": 0.523
+      }
+    },
+    "IKG-0.8": {
+      "questions": 1000,
+      "system_strict_id_match": 0.359,
+      "system": {
+        "exact": 0.384,
+        "gog_top1": 0.398,
+        "gog_all": 0.398
+      },
+      "closed_book": {
+        "exact": 0.32,
+        "gog_top1": 0.444,
+        "gog_all": 0.523
+      }
+    },
+    "IKG-0": {
+      "questions": 1000,
+      "system_strict_id_match": 0.808,
+      "system": {
+        "exact": 0.819,
+        "gog_top1": 0.823,
+        "gog_all": 0.823
+      },
+      "closed_book": {
+        "exact": 0.32,
+        "gog_top1": 0.444,
+        "gog_all": 0.523
+      }
+    }
+  }
+}

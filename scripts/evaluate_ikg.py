@@ -6,7 +6,7 @@ Generate-on-Graph (Xu et al., EMNLP 2024; github.com/YaooXu/GoG) samples 1,000 W
 for each, lists the "crucial" triples on its gold relation path that are deleted with probability
 20, 40, 60 or 80% (data_with_ct_<p>.json), together with every other triple between the same two
 entities. LLM-based systems (GoG, ToG, XoG) report on this protocol. Here the same triples, given as
-Freebase ids, are removed from the full graph released with BeamQA, which holds 99% of them:
+Freebase ids, are removed from the full graph released with BeamQA (79% of them are in it as listed):
 
 * one graph per setting, with the deletions of all 1,000 questions applied at once (GoG hides each
   question's triples from that question only; deleting all of them is harder for us, never easier),
